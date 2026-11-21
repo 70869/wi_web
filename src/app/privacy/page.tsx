@@ -1,144 +1,83 @@
-import React from 'react';
-import Link from 'next/link';
-import { Metadata } from 'next';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
-import { FiArrowLeft } from 'react-icons/fi';
+import type { Metadata } from "next";
+import Link from "next/link";
+import ContentPage from "@/components/layout/ContentPage";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy - (wired-in)',
-  description: 'Read our Privacy Policy to understand how we collect, use, and protect your personal information.',
+  title: "Privacy",
+  description:
+    "How the wired-in website handles visitor information and contact messages.",
 };
 
-const PrivacyPolicy = () => {
+export default function Privacy() {
   return (
-    <>
-      <Header />
-      <main className="pt-20 min-h-screen bg-background">
-        <div className="container mx-auto px-6 py-16">
-          <div className="max-w-4xl mx-auto">
-            {/* Back Button */}
-            <div className="mb-8">
-              <Link
-                href="/"
-                className="inline-flex items-center text-text-secondary hover:text-brand-primary transition-colors duration-200 group"
-              >
-                <FiArrowLeft className="mr-2 group-hover:-translate-x-1 transition-transform duration-200" />
-                Back to Home
-              </Link>
-            </div>
-
-            {/* Header */}
-            <div className="text-center mb-16">
-              <h1 className="text-4xl md:text-6xl font-bold mb-6">
-                <span className="text-text-primary">Privacy</span>
-                <span className="gradient-text"> Policy</span>
-              </h1>
-              <p className="text-xl text-text-secondary">
-                Last updated: November 30, 2025
-              </p>
-            </div>
-
-            {/* Content */}
-            <div className="relative rounded-3xl p-8 overflow-hidden">
-              {/* Enhanced glassmorphic background */}
-              <div className="absolute inset-0 bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl"></div>
-              <div className="relative z-10 space-y-12">
-                <section>
-                  <h2 className="text-2xl font-bold text-text-primary mb-6">1. Information We Collect</h2>
-                  <div className="text-text-secondary space-y-4">
-                    <p>
-                      We collect information you provide directly to us, such as when you create an account,
-                      contact us, or participate in our community. This may include:
-                    </p>
-                    <ul className="list-disc list-inside space-y-3 ml-6">
-                      <li>Name and email address</li>
-                      <li>Discord username and Steam profile information</li>
-                      <li>Server usage data and preferences</li>
-                      <li>Communication records with our support team</li>
-                    </ul>
-                  </div>
-                </section>
-
-                <section>
-                  <h2 className="text-2xl font-bold text-text-primary mb-6">2. How We Use Your Information</h2>
-                  <div className="text-text-secondary space-y-4">
-                    <p>We use the information we collect to:</p>
-                    <ul className="list-disc list-inside space-y-3 ml-6">
-                      <li>Provide and maintain our game servers and services</li>
-                      <li>Process payments and manage subscriptions</li>
-                      <li>Send important updates and announcements</li>
-                      <li>Provide customer support and respond to inquiries</li>
-                      <li>Improve our services and user experience</li>
-                      <li>Ensure compliance with our terms and policies</li>
-                    </ul>
-                  </div>
-                </section>
-
-                <section>
-                  <h2 className="text-2xl font-bold text-text-primary mb-6">3. Information Sharing</h2>
-                  <div className="text-text-secondary space-y-4">
-                    <p>
-                      We do not sell, trade, or otherwise transfer your personal information to third parties
-                      without your consent, except in the following circumstances:
-                    </p>
-                    <ul className="list-disc list-inside space-y-3 ml-6">
-                      <li>With your explicit permission</li>
-                      <li>To comply with legal obligations</li>
-                      <li>To protect our rights and safety</li>
-                      <li>With trusted service providers who assist in our operations</li>
-                    </ul>
-                  </div>
-                </section>
-
-                <section>
-                  <h2 className="text-2xl font-bold text-text-primary mb-6">4. Data Security</h2>
-                  <div className="text-text-secondary space-y-4">
-                    <p>
-                      We implement appropriate security measures to protect your personal information
-                      against unauthorized access, alteration, disclosure, or destruction. However,
-                      no method of transmission over the internet is 100% secure.
-                    </p>
-                  </div>
-                </section>
-
-                <section>
-                  <h2 className="text-2xl font-bold text-text-primary mb-6">5. Your Rights</h2>
-                  <div className="text-text-secondary space-y-4">
-                    <p>You have the right to:</p>
-                    <ul className="list-disc list-inside space-y-3 ml-6">
-                      <li>Access your personal information</li>
-                      <li>Correct inaccurate information</li>
-                      <li>Request deletion of your data</li>
-                      <li>Opt-out of marketing communications</li>
-                      <li>Export your data in a portable format</li>
-                    </ul>
-                  </div>
-                </section>
-
-                <section>
-                  <h2 className="text-2xl font-bold text-text-primary mb-6">6. Contact Us</h2>
-                  <div className="text-text-secondary space-y-4">
-                    <p>
-                      If you have any questions about this Privacy Policy or our data practices,
-                      please contact us at:
-                    </p>
-                    <div className="bg-surface-secondary/50 backdrop-blur-sm rounded-xl p-6 border border-white/5">
-                      <p className="font-medium text-text-primary mb-2">Email:</p>
-                      <p className="mb-4">contact@wiredin.com</p>
-                      <p className="font-medium text-text-primary mb-2">Discord:</p>
-                      <p>https://discord.gg/y6kb6a9CcG</p>
-                    </div>
-                  </div>
-                </section>
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </>
+    <ContentPage
+      label="Privacy / Updated October 23, 2026"
+      title="Your privacy."
+      intro="This page describes this website. Individual applications may have their own privacy notices."
+    >
+      <section>
+        <h2>Browsing the website</h2>
+        <p>
+          This site does not provide account registration, checkout, or file
+          uploads. Our hosting provider may process request information, such as
+          IP addresses and technical logs, to deliver and protect the website.
+        </p>
+      </section>
+      <section>
+        <h2>Website analytics</h2>
+        <p>
+          We include Vercel Web Analytics to understand aggregate website usage
+          when enabled on our deployment. This can include pages visited,
+          referring sites, approximate location, and browser or device
+          information. Vercel describes this service as using aggregated
+          statistics without third-party cookies.
+        </p>
+        <p>
+          Read{" "}
+          <a
+            href="https://vercel.com/docs/analytics/privacy-policy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Vercel’s analytics privacy documentation
+          </a>{" "}
+          for details.
+        </p>
+      </section>
+      <section>
+        <h2>Theme preference</h2>
+        <p>
+          Your light or dark theme choice is stored locally in your browser. It
+          is not sent to us. See our{" "}
+          <Link href="/cookies">storage information</Link> for details.
+        </p>
+      </section>
+      <section>
+        <h2>When you contact us</h2>
+        <p>
+          Email and Discord links open those services. If you contact us, the
+          information you choose to share is used to respond to your message.
+          This website does not submit or store a contact form.
+        </p>
+      </section>
+      <section>
+        <h2>External services</h2>
+        <p>
+          Links to GitHub, Discord, Steam, and Reddit take you to other
+          websites. Their privacy policies apply when you visit them. They are
+          not embedded in this website.
+        </p>
+      </section>
+      <section>
+        <h2>Questions</h2>
+        <p>
+          For questions about your information or a request relating to a
+          message you sent us, contact{" "}
+          <a href={`mailto:${site.email}`}>{site.email}</a>. See also our{" "}
+          <Link href="/cookies">cookie information</Link>.
+        </p>
+      </section>
+    </ContentPage>
   );
-};
-
-export default PrivacyPolicy;
+}

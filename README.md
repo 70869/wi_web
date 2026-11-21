@@ -1,254 +1,116 @@
 # (wired-in)
 
-A modern, high-performance web platform for the (wired-in) gaming community, featuring game server hosting, community management, and secure file sharing services.
+The website for wired-in, an independent tech collective building applications,
+practical software solutions, and free, open-source software.
 
-## 🎮 Overview
+Our roots are in lovetaps, a group of Counter-Strike movement players formed in
+2017. The site covers our software projects, community servers, and the 2020
+Reddit post about flashboosting. The collective’s account puts monthly players
+on the original Counter-Strike servers at 10,000.
 
-(wired-in) is a comprehensive gaming platform that provides:
-- **High-performance game servers** for Minecraft and Counter-Strike 2
-- **Community management** with Discord integration
-- **Secure file hosting** and sharing capabilities
-- **Modern web interface** with Apple-inspired design principles
+## Develop
 
-## ✨ Key Features
+Use Bun 1.3.14 and Node.js 22.13+ (22.x), or Node.js 24+.
 
-### Core Functionality
-- **Game Server Management** - Real-time server status and player monitoring
-- **Community Hub** - Integrated Discord community with member management
-- **File Hosting** - Secure file storage and sharing platform
-- **Responsive Design** - Optimized for desktop, tablet, and mobile devices
-
-### User Experience
-- **Modern UI/UX** - Apple-inspired design with glassmorphic effects
-- **Smooth Animations** - Fluid transitions and micro-interactions
-- **Dark Theme** - Eye-friendly dark mode with brand accent colors
-- **Accessibility** - WCAG compliant with keyboard navigation support
-
-###  Performance
-- **Next.js 14** - Latest React framework with App Router
-- **TypeScript** - Type-safe development with enhanced IDE support
-- **Tailwind CSS** - Utility-first styling with custom design system
-- **Bun Runtime** - Fast JavaScript runtime for development and production
-
-## 🛠️ Technology Stack
-
-### Frontend
-- **Next.js 14** - React framework with App Router
-- **TypeScript** - I think we know this one
-- **Tailwind CSS** - Utility-first CSS framework
-- **Framer Motion** - Animation library for smooth transitions
-
-### Development Tools
-- **Bun** - Fast JavaScript runtime and package manager
-- **ESLint** - Code linting and quality assurance
-- **Prettier** - Code formatting and consistency
-- **TypeScript** - Static type checking
-
-### Deployment
-- **Vercel** - Optimized hosting platform for Next.js
-- **GitHub** - Version control and CI/CD integration
-
-## 🏗️ Project Architecture
-
-```
-src/
-├── app/                    # Next.js App Router
-│   ├── globals.css        # Global styles and design tokens
-│   ├── layout.tsx         # Root layout with metadata
-│   ├── page.tsx           # Homepage component
-│   └── [routes]/          # Dynamic routes and pages
-├── components/            # Reusable React components
-│   ├── common/           # Shared utility components
-│   ├── layout/           # Layout and navigation components
-│   └── sections/         # Page-specific section components
-├── assets/               # Static assets and resources
-└── types/                # TypeScript type definitions
+```sh
+bun install --frozen-lockfile
+bun run dev
 ```
 
-## 🚀 Quick Start
+Open http://localhost:3000. The development server binds to all interfaces for
+local device previews. No environment variables or Discord bot token are needed.
 
-### Prerequisites
-- **Node.js** 18+ or **Bun** 1.0+
-- **Git** for version control
-- **Code editor** (VS Code recommended)
-
-### Installation
-
-1. **Clone the repository**
-
-2. **Install dependencies**
-   ```bash
-   # Using Bun (recommended)
-   bun install
-   ```
-
-3. **Start development server**
-   ```bash
-   bun run dev
-   ```
-
-4. **Open in browser**
-   Navigate to [http://localhost:3000](http://localhost:3000)
-
-## 🎨 Design System
-
-### Color Palette
-```css
---brand-primary: #00ff88    /* (wi) Green */
---brand-secondary: #00cc6a  /* Dark Green */
---brand-accent: #00ffaa     /* Light Green */
---background: #000000       /* Pure Black */
---surface-primary: #0a0a0a  /* Dark Gray */
---text-primary: #ffffff     /* White */
---text-secondary: #a0a0a0   /* Light Gray */
+```sh
+bun run lint       # ESLint, including React and accessibility rules
+bun run typecheck  # Generate Next.js route types and check TypeScript
+bun run build      # Production build
+bun run check      # All three checks
+bun run start      # Serve an existing production build
 ```
 
-### Typography
-- **Primary Font**: Apple system fonts cuz why tf not (SF Pro, Segoe UI, Roboto)
-- **Monospace**: SF Mono, Monaco, Cascadia Code
-- **Font Weights**: 400 (regular), 600 (semibold), 700 (bold)
+Bun is the package manager; `bun.lock` is the authoritative lockfile. To update
+all direct dependencies to their latest stable releases, use `bun update --latest`
+and run the checks above. Dependency changes should be reviewed for compatibility.
 
-### Components
-- **Glassmorphic Cards** - Backdrop blur with transparency
-- **Gradient Text** - Brand color gradients for emphasis
-- **Interactive Buttons** - Hover effects and micro-animations
-- **Responsive Grid** - Flexible layouts for all screen sizes
+## Stack and structure
 
-## 📱 Component Documentation
+- Next.js App Router and React Server Components
+- React, strict TypeScript, Tailwind CSS 4 and custom CSS
+- TypeScript 7 for CLI checks, alongside Microsoft’s TypeScript 6 compatibility
+  API for Next.js and ESLint. The check script calls the TypeScript 7 executable
+  explicitly to avoid competing compiler binaries.
+- Small client components for navigation, theme selection and address copying
+- Vercel Web Analytics, active when enabled on the deployment
+- Local logos and a product screenshot, SVG icons; no remote
+  font or image dependencies
 
-### Hero Section
-The main landing section featuring:
-- Animated brand title with staggered text reveal
-- CTA buttons for community engagement
-- Key metrics display (members, uptime, reliability)
-- Background parallax effects
-
-### Servers Section
-Game server showcase with:
-- Real-time server status monitoring
-- Player count and capacity display
-- Server feature highlights
-- Interactive join guides and modals
-
-### Team Section
-Community team presentation:
-- Team member profiles with avatars
-- Role descriptions and social links
-- Online/offline status indicators
-- Community statistics
-
-### Contact Section
-Communication hub featuring:
-- Interactive contact form with validation
-- Multiple contact methods (Discord, email)
-- Community statistics and engagement metrics
-- Social media integration
-
-## 🔧 Development
-
-### Available Scripts
-```bash
-bun run dev          # Start development server
-bun run build        # Build for production
-bun run start        # Start production server
-bun run lint         # Run ESLint
-bun run type-check   # Run TypeScript checks
+```text
+src/app/                    Routes, shared root layout, styles, sitemap and robots
+src/components/layout/      Shared header, footer and content-page layout
+src/components/common/      Local SVG icons
+src/lib/site.ts              Site identity, contact details, links and navigation
 ```
 
-### Code Quality
-- **ESLint** configuration for code consistency
-- **Prettier** formatting for clean code
-- **TypeScript** strict mode for type safety
-- **Component testing** with React Testing Library
+The homepage features cleanup, the current Minecraft and Counter-Strike 2
+community servers, the lovetaps story, open-source work, and contact. Shared pages cover community,
+support, collaboration, privacy, terms, cookies and copyright.
 
-### Performance Optimization
-- **Image optimization** with Next.js Image component
-- **Code splitting** and lazy loading
-- **CSS optimization** with Tailwind's purge
-- **Bundle analysis** and size monitoring
+Email links open the visitor's email client; product and community links open
+their respective websites. The server address has a copy button with a manual
+fallback if clipboard access is unavailable. No live server availability is
+claimed. The website has no contact-form backend, accounts, payments, file
+uploads, or external server polling.
 
-## 🚀 Deployment
+## Content and design
 
-### Vercel (Recommended)
-1. Connect GitHub repository to Vercel
-2. Configure build settings:
-   - **Framework Preset**: Next.js
-   - **Build Command**: `bun run build`
-   - **Output Directory**: `.next`
-3. Deploy with automatic CI/CD
+The design uses an open Swiss grid, system typography, generous spacing, and
+existing project images without decorative frames or section dividers. Dark is
+the default theme; a visible header control switches between dark and light.
+The preference is saved locally as `wired-in-theme` and shared across pages
+and browser tabs. Both themes support reduced motion. The origins card uses
+`public/assets/images/bgoffice2.webp` as its background and
+`public/assets/images/cs2.webp` beside the lovetaps caption.
 
-### Environment Variables
-```env
-NEXT_PUBLIC_DISCORD_INVITE=https://discord.gg/wiredin
-NEXT_PUBLIC_SITE_URL=https://wiredin.gg
-```
+Cleanup information comes from its [website](https://cleanup-wiredin.vercel.app/)
+and [public repository](https://github.com/wiredincorp/cleanup). The featured
+image shows the interactive web preview in dark mode with sample data.
+The original app logo and its MIT license are stored in `public/assets/brand/`.
 
-### Build Optimization
-- **Static generation** for improved performance
-- **Image optimization** with WebP format
-- **CSS minification** and purging
-- **JavaScript bundling** and tree shaking
+Cleanup is a Windows 11 x64 preview. Link to its website for downloads and current
+release information instead of pinning executable download URLs here. The source
+is MIT licensed. Undo applies to eligible file moves, not application uninstalls.
+The GitHub organization is `wiredincorp`.
 
-## 📊 Performance Metrics
+Update the public origin, shared links and Minecraft address in `src/lib/site.ts`.
+`wiredin.gg` is the existing configured origin. The sitemap and metadata use that
+same origin. Minecraft uses `mc.etebong.com`; CS2 uses
+`cs.etebong.com:24044` and is marked under maintenance, as confirmed by the owner.
+Server details are linked at https://etebong.com/servers. These labels are
+editorial information, not automated availability readings. Version and access
+questions go to the community Discord.
 
-### Core Web Vitals
-- **LCP**: < 2.5s
-- **FID**: < 100ms
-- **CLS**: < 0.1
+## Deployment
 
-## 🔒 Security
+The site can be deployed to a Next.js-compatible host such as Vercel. No
+production deployment is required for local development. Deployment settings and
+live analytics delivery need verification on the actual host.
 
-### Best Practices
-- **Content Security Policy** (CSP) headers
-- **HTTPS enforcement** with secure cookies
-- **Input validation** and sanitization
-- **Dependency scanning** for vulnerabilities
+## Historical references
 
-### Data Protection
-- **GDPR compliance** with privacy controls
-- **Cookie consent** management
-- **Data encryption** in transit and at rest
-- **Regular security audits**
+- [lovetaps on Steam](https://steamcommunity.com/groups/lovetaps)
+- [The flashboosting Reddit post](https://www.reddit.com/r/GlobalOffensive/comments/fv9d3m/so_i_added_flashboosting_on_my_csgo_server/)
 
-## 🤝 Contributing
+Original website layout and initial design: shie. The 2026 refocus features current software work alongside the collective’s roots.
 
-We welcome contributions from the community! Please follow these guidelines:
+## Dependency verification
 
-- Shie | who made the base layout of this website and the intial 1.0 Design
+A fresh frozen-lockfile install, lint, TypeScript 7 CLI check, and production
+build were verified during the 2026 refocus. The browser checks covered desktop
+and mobile layouts, navigation, all content routes, the 404 page, the sitemap,
+robots and social preview image.
 
-### Commit Convention
-```
-feat: add new feature
-fix: resolve bug
-docs: update documentation
-style: formatting changes
-refactor: code restructuring
-test: add or update tests
-chore: maintenance tasks
-```
-
-## 📄 License
-
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
-
-## 🆘 Support & Community
-
-### Getting Help
-- **Discord**: [Join our community](https://discord.gg/wiredin)
-- **Issues**: [GitHub Issues](https://github.com/your-username/wired-in/issues)
-- **Documentation**: [Project Wiki](https://github.com/your-username/wired-in/wiki)
-
-### Community Guidelines
-- **Be respectful** and inclusive
-- **Follow Discord** server rules
-- **Report issues** responsibly
-- **Share feedback** constructively
-
-## 🙏 Acknowledgments
-
-- **Next.js team** for the amazing framework
-- **Tailwind CSS** for the utility-first approach
-- **Vercel or cloudflare** for seamless deployment
-- **Our community** for continuous support and feedback
-
-**Built with ❤️ by the (wired-in) team**
+The production dependency audit is clean as of October 23, 2026. The full audit
+still reports [GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)
+in `braces`, through Next.js's ESLint plugin's development dependency chain. The
+advisory currently lists no patched version; no speculative dependency override
+is applied.

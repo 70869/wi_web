@@ -1,44 +1,78 @@
-import React from 'react';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
+import type { Metadata } from "next";
+import ContentPage from "@/components/layout/ContentPage";
+import { ExternalIcon } from "@/components/common/Icons";
+import { site } from "@/lib/site";
 
-const Support = () => {
-  return (
-    <>
-      <Header />
-      <main className="pt-20 min-h-screen bg-background">
-        <div className="container mx-auto px-6 py-16 flex flex-col items-center justify-center">
-          <div className="relative rounded-3xl p-12 max-w-xl w-full text-center overflow-hidden">
-            {/* Enhanced glassmorphic background */}
-            <div className="absolute inset-0 bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl"></div>
-            <div className="relative z-10">
-              <h1 className="text-4xl md:text-5xl font-bold mb-6">
-                <span className="text-text-primary">Support</span>
-              </h1>
-              <p className="text-xl text-text-secondary mb-8">
-                For all support inquiries, please join our Discord community.
-              </p>
-              <a
-                href="https://discord.gg/y6kb6a9CcG"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary text-lg px-8 py-4 inline-block"
-              >
-                Join Discord
-              </a>
-            </div>
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </>
-  );
+export const metadata: Metadata = {
+  title: "Support",
+  description:
+    "Help with cleanup for Windows, wired-in projects, and community servers.",
 };
 
-export default Support;
-
-export const viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 5,
-}; 
+export default function Support() {
+  return (
+    <ContentPage
+      label="Support / wired-in"
+      title="Let’s work it out."
+      intro="Get help with cleanup, other wired-in projects, or our community servers."
+    >
+      <section>
+        <h2>cleanup for Windows</h2>
+        <p>
+          Check the project’s issue tracker for known problems or report a
+          reproducible bug. Include your Windows version, what you were trying
+          to do, and what happened. Please leave passwords, tokens, and private
+          file contents out of public reports.
+        </p>
+        <a
+          className="button button-primary"
+          href={site.cleanup.issues}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View or report an issue <ExternalIcon />
+        </a>
+        <p>
+          <a
+            className="text-link"
+            href={site.cleanup.discord}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            cleanup support on Discord <ExternalIcon />
+          </a>
+        </p>
+      </section>
+      <section>
+        <h2>Community servers</h2>
+        <p>
+          Check the community Discord for supported Minecraft versions and how
+          to join. The Counter-Strike 2 server is under maintenance. See{" "}
+          <a
+            href={site.serverDetails}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            etebong.com/servers
+          </a>{" "}
+          for server details.
+        </p>
+        <a
+          className="text-link"
+          href={site.discord}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Community Discord <ExternalIcon />
+        </a>
+      </section>
+      <section>
+        <h2>Something else?</h2>
+        <p>
+          For other projects, collaboration, or general questions, email{" "}
+          <a href={`mailto:${site.email}`}>{site.email}</a>.
+        </p>
+      </section>
+    </ContentPage>
+  );
+}

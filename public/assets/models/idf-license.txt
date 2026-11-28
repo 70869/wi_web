@@ -1,0 +1,11 @@
+Model Information:
+* title:	CSGO IDF
+* source:	https://sketchfab.com/3d-models/csgo-idf-52c3a550610f49b3babcd9f5d31f45d4
+* author:	Someone (https://sketchfab.com/phamnguyenduyhieu9680)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "CSGO IDF" (https://sketchfab.com/3d-models/csgo-idf-52c3a550610f49b3babcd9f5d31f45d4) by Someone (https://sketchfab.com/phamnguyenduyhieu9680) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

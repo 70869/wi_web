@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0a0a0a"/>
+  <!-- The Jack mark (100×100 box, see WiredMark in src/components/ui.tsx), scaled into the tile. -->
+  <g transform="translate(11.278 9.956) scale(0.4409)">
+    <path d="M34.78 40A29 29 0 1 1 34.78 60H58A10 10 0 0 0 58 40Z" fill="#f2f2ec"/>
+    <path d="M10 50H58" stroke="#00ff88" stroke-width="13" stroke-linecap="round"/>
+  </g>
+</svg>

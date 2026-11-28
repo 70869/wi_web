@@ -1,0 +1,205 @@
+import { m, useMotionValue, useMotionValueEvent } from "motion/react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { PeekingAgent } from "@/components/PeekingAgent";
+import { useSectionProgress } from "@/components/ScrollFx";
+import { Label, Quoted, TextLink } from "@/components/ui";
+import { site } from "@/lib/site";
+
+const route = [
+  {
+    year: "2017",
+    title: "lovetaps",
+    body: "Counter-Strike players hosting servers to bring back the movement mechanics we missed.",
+    link: { href: site.steam, label: "lovetaps on Steam" },
+  },
+  {
+    year: "2020",
+    title: "Flashboosting",
+    body: "A Reddit post about adding flashboosting to our server helped more players find us.",
+    link: { href: site.reddit, label: "The original post" },
+  },
+  {
+    year: "10,000",
+    title: "Monthly players",
+    body: "On our original Counter-Strike servers, in those days.",
+  },
+  {
+    year: "Today",
+    title: "wired-in",
+    body: "A collective making applications and open-source tools, and still hosting game servers for the community that brought us together.",
+  },
+];
+
+const names = [
+  "forthescene",
+  "foryou",
+  "forme",
+  "forhim",
+  "forher",
+  "forthegang",
+  "forthemob",
+  "forthepeople",
+  "forluhgeek",
+  "fortheshot",
+  "forthefuture",
+];
+
+/**
+ * Headline lines and where each drifts across the free space beside it over the section's
+ * scroll (0 = flush left, 1 = flush right). Measured, not percentages, so no line ever slides
+ * off the edge; a line too wide to fit (phones) pans from its start to its end instead.
+ */
+const lines = [
+  { text: "It started", from: 0.06, to: 0.62, className: "" },
+  { text: "with movement.", from: 0.9, to: 0.08, className: "" },
+  { text: "Still moving.", from: 0.12, to: 0.7, className: "text-inv-muted" },
+];
+
+// useLayoutEffect warns during server rendering; the drift only matters in the browser.
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+function useHeadlineDrift(
+  sectionRef: RefObject<HTMLElement | null>,
+  headlineRef: RefObject<HTMLElement | null>,
+) {
+  const progress = useSectionProgress(sectionRef, ["start end", "end start"]);
+  const x0 = useMotionValue(0);
+  const x1 = useMotionValue(0);
+  const x2 = useMotionValue(0);
+  const xs = useRef([x0, x1, x2]).current;
+  const lineRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const ranges = useRef<[number, number][]>([]);
+
+  const apply = (p: number) => {
+    ranges.current.forEach(([a, b], i) => {
+      xs[i]?.set(a + (b - a) * p);
+    });
+  };
+  useMotionValueEvent(progress, "change", apply);
+
+  // Measured once, then again whenever the headline resizes or the font finishes loading.
+  useIsoLayoutEffect(() => {
+    const headline = headlineRef.current;
+    if (!headline) return;
+    const measure = () => {
+      const gutter = innerWidth >= 768 ? 32 : 16;
+      const room = headline.clientWidth - gutter * 2;
+      ranges.current = lines.map((line, i) => {
+        const free = room - (lineRefs.current[i]?.offsetWidth ?? 0);
+        if (free >= 0) return [gutter + line.from * free, gutter + line.to * free];
+        return i % 2 ? [gutter + free, gutter] : [gutter, gutter + free];
+      });
+      apply(progress.get());
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(headline);
+    document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  }, []);
+
+  return { xs, lineRefs };
+}
+
+/** Stark inverse block: black on light theme, paper on dark. */
+export function Statement() {
+  const ref = useRef<HTMLElement>(null);
+  const headlineRef = useRef<HTMLHeadingElement>(null);
+  const { xs, lineRefs } = useHeadlineDrift(ref, headlineRef);
+
+  return (
+    <m.section
+      id="story"
+      ref={ref}
+      aria-labelledby="story-title"
+      className={`relative overflow-hidden bg-inv py-24 text-inv-ink md:py-36`}
+    >
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between px-4 md:px-8">
+        <Label className="text-inv-muted">01 / Our story</Label>
+        <Quoted className="text-inv-accent">Since 2017</Quoted>
+      </div>
+
+      <div className="relative mt-14 md:mt-20">
+        <h2
+          id="story-title"
+          ref={headlineRef}
+          className="relative z-[1] select-none text-[calc((100vw-2rem)/7.6)] font-bold leading-[0.86] tracking-[-0.06em] whitespace-nowrap md:text-[11.5vw]"
+        >
+          {lines.map((line, i) => (
+            <m.span
+              key={line.text}
+              ref={(el: HTMLSpanElement | null) => {
+                lineRefs.current[i] = el;
+              }}
+              style={{ x: xs[i] }}
+              className={`block w-max ${line.className}`}
+            >
+              {line.text}
+            </m.span>
+          ))}
+        </h2>
+        <PeekingAgent
+          gazeRef={headlineRef}
+          className="absolute -top-[9vw] right-0 -bottom-[3vw] z-0 hidden w-[34vw] [mask-image:linear-gradient(to_bottom,black_70%,transparent)] md:block"
+        />
+      </div>
+
+      {/* Phones: the headline fills the width, so he gets his own strip under it. Framed
+          lower than on desktop, so his helmet never meets the top of the strip. */}
+      <PeekingAgent
+        gazeRef={headlineRef}
+        media="(max-width: 767px)"
+        camY={1.5}
+        className="relative -mt-[8vw] h-[92vw] w-full [mask-image:linear-gradient(to_bottom,black_72%,transparent)] md:hidden"
+      />
+
+      <div className="mx-auto mt-6 grid max-w-[1280px] gap-12 px-4 md:mt-28 md:grid-cols-[1fr_1.4fr] md:px-8">
+        <p className="max-w-[34ch] text-[20px] leading-[1.4] tracking-[-0.01em] md:text-[24px]">
+          We started as lovetaps, a group of Counter-Strike players. Today we’re a collective of
+          developers, designers and players building software as wired-in.
+        </p>
+        <ol className="flex flex-col">
+          {route.map((r, i) => (
+            <li
+              key={r.title}
+              className="grid grid-cols-[2.5rem_1fr] gap-x-4 gap-y-2 border-t border-inv-line py-6 last:border-b md:grid-cols-[3rem_8rem_1fr]"
+            >
+              <Label className="pt-1.5 text-inv-muted">{String(i + 1).padStart(2, "0")}</Label>
+              <span className="text-[22px] font-bold tracking-[-0.04em] md:text-[26px]">
+                {r.year}
+              </span>
+              <div className="col-start-2 flex flex-col items-start gap-2 md:col-start-3">
+                <h3 className="text-[17px] font-semibold">{r.title}</h3>
+                <p className="max-w-[46ch] text-[16px] leading-[1.5] text-inv-muted">{r.body}</p>
+                {r.link && (
+                  <TextLink href={r.link.href} className="mt-1 text-[14px]">
+                    {r.link.label}
+                  </TextLink>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {/* Marquee of what we do it for */}
+      <div
+        className="mt-24 flex overflow-hidden border-y border-inv-line py-5 md:mt-32"
+        aria-hidden="true"
+      >
+        <div className="marquee-track flex shrink-0 gap-10 pr-10 whitespace-nowrap">
+          {[...names, ...names].map((name, i) => (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: the list is duplicated on purpose for the loop
+              key={i}
+              className="text-[28px] font-semibold tracking-[-0.03em] md:text-[40px]"
+            >
+              {name}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="sr-only">{names.join(", ")}.</p>
+    </m.section>
+  );
+}

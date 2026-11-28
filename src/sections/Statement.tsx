@@ -1,8 +1,9 @@
-import { m, useMotionValue, useMotionValueEvent } from "motion/react";
-import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { m, useInView, useMotionValue, useMotionValueEvent } from "motion/react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { PeekingAgent } from "@/components/PeekingAgent";
-import { useSectionProgress } from "@/components/ScrollFx";
+import { type SectionOffset, useSectionProgress } from "@/components/ScrollFx";
 import { Label, Quoted, TextLink } from "@/components/ui";
+import { DESKTOP_MOTION_MEDIA, useMediaQuery } from "@/lib/media";
 import { site } from "@/lib/site";
 
 const route = [
@@ -45,9 +46,8 @@ const names = [
 ];
 
 /**
- * Headline lines and where each drifts across the free space beside it over the section's
- * scroll (0 = flush left, 1 = flush right). Measured, not percentages, so no line ever slides
- * off the edge; a line too wide to fit (phones) pans from its start to its end instead.
+ * Headline lines and how far they drift across the available space on desktop.
+ * A line wider than the available space pans between its start and end.
  */
 const lines = [
   { text: "It started", from: 0.06, to: 0.62, className: "" },
@@ -57,12 +57,14 @@ const lines = [
 
 // useLayoutEffect warns during server rendering; the drift only matters in the browser.
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const STORY_SCROLL: SectionOffset = ["start end", "end start"];
 
 function useHeadlineDrift(
   sectionRef: RefObject<HTMLElement | null>,
   headlineRef: RefObject<HTMLElement | null>,
+  enabled: boolean,
 ) {
-  const progress = useSectionProgress(sectionRef, ["start end", "end start"]);
+  const progress = useSectionProgress(sectionRef, STORY_SCROLL, enabled);
   const x0 = useMotionValue(0);
   const x1 = useMotionValue(0);
   const x2 = useMotionValue(0);
@@ -70,24 +72,30 @@ function useHeadlineDrift(
   const lineRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const ranges = useRef<[number, number][]>([]);
 
-  const apply = (p: number) => {
-    ranges.current.forEach(([a, b], i) => {
-      xs[i]?.set(a + (b - a) * p);
-    });
-  };
+  const apply = useCallback(
+    (p: number) => {
+      ranges.current.forEach(([a, b], i) => {
+        xs[i]?.set(a + (b - a) * p);
+      });
+    },
+    [xs],
+  );
   useMotionValueEvent(progress, "change", apply);
 
   // Measured once, then again whenever the headline resizes or the font finishes loading.
   useIsoLayoutEffect(() => {
     const headline = headlineRef.current;
-    if (!headline) return;
+    if (!enabled || !headline) return;
+    let disposed = false;
     const measure = () => {
-      const gutter = innerWidth >= 768 ? 32 : 16;
-      const room = headline.clientWidth - gutter * 2;
+      if (disposed) return;
+      const styles = getComputedStyle(headline);
+      const room =
+        headline.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
       ranges.current = lines.map((line, i) => {
         const free = room - (lineRefs.current[i]?.offsetWidth ?? 0);
-        if (free >= 0) return [gutter + line.from * free, gutter + line.to * free];
-        return i % 2 ? [gutter + free, gutter] : [gutter, gutter + free];
+        if (free >= 0) return [line.from * free, line.to * free];
+        return i % 2 ? [free, 0] : [0, free];
       });
       apply(progress.get());
     };
@@ -95,8 +103,13 @@ function useHeadlineDrift(
     const ro = new ResizeObserver(measure);
     ro.observe(headline);
     document.fonts?.ready.then(measure);
-    return () => ro.disconnect();
-  }, []);
+    return () => {
+      disposed = true;
+      ro.disconnect();
+      ranges.current = [];
+      for (const x of xs) x.set(0);
+    };
+  }, [apply, enabled, headlineRef, progress, xs]);
 
   return { xs, lineRefs };
 }
@@ -105,7 +118,10 @@ function useHeadlineDrift(
 export function Statement() {
   const ref = useRef<HTMLElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
-  const { xs, lineRefs } = useHeadlineDrift(ref, headlineRef);
+  const marqueeRef = useRef<HTMLDivElement>(null);
+  const desktopMotion = useMediaQuery(DESKTOP_MOTION_MEDIA);
+  const { xs, lineRefs } = useHeadlineDrift(ref, headlineRef, desktopMotion);
+  const marqueeInView = useInView(marqueeRef);
 
   return (
     <m.section
@@ -123,7 +139,7 @@ export function Statement() {
         <h2
           id="story-title"
           ref={headlineRef}
-          className="relative z-[1] select-none text-[calc((100vw-2rem)/7.6)] font-bold leading-[0.86] tracking-[-0.06em] whitespace-nowrap md:text-[11.5vw]"
+          className="relative z-[1] px-4 text-[calc((100vw-2rem)/7.6)] font-bold leading-[0.86] tracking-[-0.06em] md:px-8 md:text-[11.5vw] md:select-none"
         >
           {lines.map((line, i) => (
             <m.span
@@ -132,7 +148,7 @@ export function Statement() {
                 lineRefs.current[i] = el;
               }}
               style={{ x: xs[i] }}
-              className={`block w-max ${line.className}`}
+              className={`block md:w-max md:whitespace-nowrap ${line.className}`}
             >
               {line.text}
             </m.span>
@@ -184,10 +200,14 @@ export function Statement() {
 
       {/* Marquee of what we do it for */}
       <div
+        ref={marqueeRef}
         className="mt-24 flex overflow-hidden border-y border-inv-line py-5 md:mt-32"
         aria-hidden="true"
       >
-        <div className="marquee-track flex shrink-0 gap-10 pr-10 whitespace-nowrap">
+        <div
+          className="marquee-track flex shrink-0 gap-10 pr-10 whitespace-nowrap"
+          style={{ animationPlayState: marqueeInView ? "running" : "paused" }}
+        >
           {[...names, ...names].map((name, i) => (
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: the list is duplicated on purpose for the loop

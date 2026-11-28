@@ -1,16 +1,28 @@
-import { m, useScroll, useSpring, useTransform } from "motion/react";
-import type { RefObject } from "react";
+import { m, scroll, useMotionValue, useScroll, useSpring } from "motion/react";
+import { type RefObject, useEffect } from "react";
 
-type Offset = NonNullable<Parameters<typeof useScroll>[0]>["offset"];
+export type SectionOffset = NonNullable<Parameters<typeof useScroll>[0]>["offset"];
 
 /**
- * Scroll progress for a section. Passed through a function transform on purpose: motion's
- * native ViewTimeline acceleration maps "start start" offsets wrongly (the hero mark sat at
- * ~82% opacity at the top of the page), and the JS path is exact.
+ * Track only enabled sections. Motion's callback path preserves its section offsets on browsers
+ * with native ViewTimeline support.
  */
-export function useSectionProgress(ref: RefObject<HTMLElement | null>, offset: Offset) {
-  const { scrollYProgress } = useScroll({ target: ref, offset });
-  return useTransform(scrollYProgress, (v) => v);
+export function useSectionProgress(
+  ref: RefObject<HTMLElement | null>,
+  offset: SectionOffset,
+  enabled: boolean,
+) {
+  const progress = useMotionValue(0);
+  useEffect(() => {
+    const target = ref.current;
+    if (!enabled || !target) return;
+    const stop = scroll((value) => progress.set(value), { target, offset });
+    return () => {
+      stop();
+      progress.set(0);
+    };
+  }, [ref, offset, enabled, progress]);
+  return progress;
 }
 
 /** 2px accent hairline at the very top of the page, tracking scroll progress. */

@@ -1,14 +1,16 @@
 import { m, useTransform } from "motion/react";
 import { useRef } from "react";
 import { AsciiField } from "@/components/AsciiField";
-import { useSectionProgress } from "@/components/ScrollFx";
+import { type SectionOffset, useSectionProgress } from "@/components/ScrollFx";
 import { ButtonLink, HomeLink, Label, WiredMark } from "@/components/ui";
+import { DESKTOP_MOTION_MEDIA, useMediaQuery } from "@/lib/media";
 
-const EASE = [0.16, 1, 0.3, 1] as const;
+const HERO_SCROLL: SectionOffset = ["start start", "end start"];
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
-  const scrollYProgress = useSectionProgress(ref, ["start start", "end start"]);
+  const desktopMotion = useMediaQuery(DESKTOP_MOTION_MEDIA);
+  const scrollYProgress = useSectionProgress(ref, HERO_SCROLL, desktopMotion);
   const markScale = useTransform(scrollYProgress, [0, 0.7], [1, 1.9]);
   const markOpacity = useTransform(scrollYProgress, [0, 0.55], [1, 0]);
   const wordY = useTransform(scrollYProgress, [0, 1], ["0%", "-14%"]);
@@ -35,43 +37,31 @@ export function Hero() {
         </Label>
       </div>
 
-      {/* The mark: blurs and scales in on load, then swells and fades as you scroll away */}
+      {/* The mark scales in on load and swells as you scroll away on desktop. */}
       <div className="pointer-events-none absolute inset-x-0 top-[34%] flex -translate-y-1/2 justify-center md:top-[41%]">
         <m.div style={{ scale: markScale, opacity: markOpacity }}>
-          <m.div
-            initial={{ opacity: 0, scale: 0.6, filter: "blur(16px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            transition={{ duration: 1.4, ease: EASE }}
-          >
+          <div className="hero-mark-enter">
             <WiredMark className="h-auto w-[44vw] max-w-[300px] text-ink md:w-[22vw]" />
-          </m.div>
+          </div>
         </m.div>
       </div>
 
       <div className="relative z-10 mt-auto flex flex-col gap-6 px-4 pb-5 md:flex-row md:items-end md:justify-between md:gap-10 md:px-8 md:pb-8">
         <m.div style={{ y: wordY }}>
-          <m.h1
+          <h1
             id="hero-title"
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.2, delay: 0.15, ease: EASE }}
-            className="pb-[0.16em] text-[21vw] font-bold leading-[0.88] tracking-[-0.055em] md:text-[8.6vw]"
+            className="hero-title-enter pb-[0.16em] text-[16vw] font-bold leading-[0.88] tracking-[-0.055em] sm:text-[14vw] md:text-[8.6vw]"
           >
             <span className="sr-only">wired-in. for the scene</span>
             <span aria-hidden="true" className="block">
               <span className="block md:inline">for the </span>
               <span className="block md:inline">scene</span>
             </span>
-          </m.h1>
+          </h1>
         </m.div>
 
-        <m.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1, delay: 0.35, ease: EASE }}
-          className="flex shrink-0 flex-col gap-4 rounded-2xl bg-paper md:mb-[1.2vw] md:w-[320px]"
-        >
-          <p className="text-[22px] font-semibold leading-[1.15] tracking-[-0.03em]">
+        <div className="hero-copy-enter flex shrink-0 flex-col gap-4 rounded-2xl bg-paper md:mb-[1.2vw] md:w-[320px]">
+          <p className="text-[18px] font-semibold leading-[1.2] tracking-[-0.03em] md:text-[22px] md:leading-[1.15]">
             We make things work.
             <span className="block text-muted">
               A collective building applications and open-source tools for everyday problems.
@@ -84,7 +74,7 @@ export function Hero() {
             </ButtonLink>
           </div>
           <Label className="text-muted">From lovetaps. Since 2017.</Label>
-        </m.div>
+        </div>
       </div>
     </section>
   );

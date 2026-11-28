@@ -436,7 +436,7 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, wideQuery.matches ? 2 : 1);
       const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
@@ -497,6 +497,7 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
     };
 
     const onPointer = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;

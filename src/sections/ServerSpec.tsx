@@ -130,7 +130,7 @@ function DiscordCard() {
       <ButtonLink
         href={site.discord}
         variant="inverse"
-        className="w-fit dark:hover:bg-white dark:hover:text-black"
+        className="w-fit self-end dark:hover:bg-white dark:hover:text-black md:self-auto"
       >
         Join the Discord <span aria-hidden="true">↗</span>
       </ButtonLink>

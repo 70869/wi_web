@@ -55,7 +55,7 @@ export function Hero() {
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.2, delay: 0.15, ease: EASE }}
-            className="pb-[0.16em] text-[21vw] font-bold leading-[0.88] tracking-[-0.055em] md:text-[8.6vw]"
+            className="pb-[0.16em] text-[16vw] font-bold leading-[0.88] sm:text-[14vw] tracking-[-0.055em] md:text-[8.6vw]"
           >
             <span className="sr-only">wired-in. for the scene</span>
             <span aria-hidden="true" className="block">
@@ -71,7 +71,7 @@ export function Hero() {
           transition={{ duration: 1, delay: 0.35, ease: EASE }}
           className="flex shrink-0 flex-col gap-4 rounded-2xl bg-paper md:mb-[1.2vw] md:w-[320px]"
         >
-          <p className="text-[22px] font-semibold leading-[1.15] tracking-[-0.03em]">
+          <p className="text-[18px] font-semibold leading-[1.2] md:text-[22px] md:leading-[1.15] tracking-[-0.03em]">
             We make things work.
             <span className="block text-muted">
               A collective building applications and open-source tools for everyday problems.

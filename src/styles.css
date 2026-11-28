@@ -332,6 +332,55 @@
 
 /* Shader fades live in AsciiField (FADES): CSS masks on a live canvas flicker in Chrome. */
 
+/* Paint-independent hero entrances run on the prerendered page, before hydration. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-title-enter {
+    --hero-enter-y: 12px;
+    animation: hero-text-enter 420ms var(--ease-out-expo) backwards;
+  }
+
+  .hero-copy-enter {
+    --hero-enter-y: 8px;
+    animation: hero-text-enter 360ms var(--ease-out-expo) 60ms backwards;
+  }
+
+  .hero-mark-enter {
+    animation: hero-mark-enter 500ms var(--ease-out-expo) backwards;
+  }
+
+  @media (width >= 48rem) {
+    .hero-title-enter {
+      --hero-enter-y: 40px;
+      animation-duration: 1.2s;
+      animation-delay: 150ms;
+    }
+
+    .hero-copy-enter {
+      --hero-enter-y: 24px;
+      animation-duration: 1s;
+      animation-delay: 350ms;
+    }
+
+    .hero-mark-enter {
+      animation-duration: 1.4s;
+    }
+  }
+}
+
+@keyframes hero-text-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--hero-enter-y));
+  }
+}
+
+@keyframes hero-mark-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
 /* ---------- Signals and loops ---------- */
 
 /* A light sweeping a card's rounded border: conic gradient clipped to a 1px ring. */

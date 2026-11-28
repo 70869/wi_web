@@ -1,18 +1,26 @@
 import { m } from "motion/react";
 import {
   type KeyboardEvent,
+  lazy,
   type PointerEvent,
   type ReactNode,
+  Suspense,
   useEffect,
   useRef,
   useState,
 } from "react";
 import { useLocation } from "react-router";
 import { Label } from "@/components/ui";
+import { DESKTOP_MEDIA, useMediaQuery } from "@/lib/media";
 import { scrollToId, useLenis } from "@/lib/scroll";
 import { external, site } from "@/lib/site";
-import { CleanupDemo } from "./apps/CleanupDemo";
-import { YapDemo } from "./apps/YapDemo";
+
+const CleanupDemo = lazy(() =>
+  import("./apps/CleanupDemo").then(({ CleanupDemo }) => ({
+    default: CleanupDemo,
+  })),
+);
+const YapDemo = lazy(() => import("./apps/YapDemo").then(({ YapDemo }) => ({ default: YapDemo })));
 
 /*
  * One full-screen stage, one app at a time. Each slide wears its own app's site (cleanup's
@@ -36,6 +44,7 @@ const headline =
 
 export function Apps() {
   const [index, setIndex] = useState(0);
+  const showDemos = useMediaQuery(DESKTOP_MEDIA);
   const active = apps[index];
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -86,7 +95,7 @@ export function Apps() {
     <section
       id="apps"
       aria-labelledby="apps-title"
-      className={`app-${active.key} app-surface relative flex min-h-[100svh] flex-col overflow-x-clip`}
+      className={`app-${active.key} app-surface relative flex flex-col overflow-x-clip md:min-h-[100svh]`}
     >
       <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-4 px-5 pt-24 md:px-10 md:pt-28">
         <h2 id="apps-title">
@@ -142,7 +151,7 @@ export function Apps() {
           className="flex w-full"
           initial={false}
           animate={{ x: `${-index * 100}%` }}
-          transition={{ duration: 0.85, ease: EASE }}
+          transition={{ duration: showDemos ? 0.85 : 0.35, ease: EASE }}
         >
           {apps.map((app, i) => (
             <div
@@ -153,7 +162,11 @@ export function Apps() {
               inert={i !== index}
               className={`app-${app.key} app-surface flex w-full shrink-0`}
             >
-              {app.key === "cleanup" ? <CleanupSlide /> : <YapSlide />}
+              {app.key === "cleanup" ? (
+                <CleanupSlide showDemo={showDemos} />
+              ) : (
+                <YapSlide showDemo={showDemos} />
+              )}
             </div>
           ))}
         </m.div>
@@ -168,8 +181,10 @@ function Stage({ copy, demo }: { copy: ReactNode; demo: ReactNode }) {
       <div className="flex flex-col gap-6" style={{ fontFamily: "var(--a-font)" }}>
         {copy}
       </div>
-      <div className="flex flex-col gap-3">
-        <div className="h-[clamp(540px,calc(100svh-260px),720px)]">{demo}</div>
+      <div className="hidden flex-col gap-3 md:flex">
+        <div className="h-[clamp(540px,calc(100svh-260px),720px)]">
+          <Suspense fallback={null}>{demo}</Suspense>
+        </div>
         <Label className="text-(--a-muted)">
           <span aria-hidden="true">“</span>Working demo, example data
           <span aria-hidden="true">”</span>
@@ -232,7 +247,7 @@ function Points({ items }: { items: { title: string; body: string; tone?: string
   );
 }
 
-function CleanupSlide() {
+function CleanupSlide({ showDemo }: { showDemo: boolean }) {
   return (
     <Stage
       copy={
@@ -286,12 +301,12 @@ function CleanupSlide() {
           />
         </>
       }
-      demo={<CleanupDemo />}
+      demo={showDemo ? <CleanupDemo /> : null}
     />
   );
 }
 
-function YapSlide() {
+function YapSlide({ showDemo }: { showDemo: boolean }) {
   return (
     <Stage
       copy={
@@ -329,7 +344,7 @@ function YapSlide() {
           />
         </>
       }
-      demo={<YapDemo />}
+      demo={showDemo ? <YapDemo /> : null}
     />
   );
 }

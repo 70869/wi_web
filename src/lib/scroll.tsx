@@ -1,14 +1,18 @@
 import Lenis from "lenis";
 import { createContext, type MouseEvent, type ReactNode, use, useEffect, useState } from "react";
 import { useLocation } from "react-router";
+import { useMediaQuery } from "@/lib/media";
 
 const LenisContext = createContext<Lenis | null>(null);
 
 export function SmoothScroll({ children }: { children: ReactNode }) {
   const [lenis, setLenis] = useState<Lenis | null>(null);
+  const smoothWheel = useMediaQuery(
+    "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)",
+  );
 
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!smoothWheel) return;
     const instance = new Lenis({
       autoRaf: true,
       // Snappier than Lenis' 0.1: the page catches up to the wheel sooner, so it feels
@@ -22,7 +26,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       instance.destroy();
       setLenis(null);
     };
-  }, []);
+  }, [smoothWheel]);
 
   return <LenisContext value={lenis}>{children}</LenisContext>;
 }

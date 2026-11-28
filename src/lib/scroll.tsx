@@ -1,0 +1,96 @@
+import Lenis from "lenis";
+import { createContext, type MouseEvent, type ReactNode, use, useEffect, useState } from "react";
+import { useLocation } from "react-router";
+
+const LenisContext = createContext<Lenis | null>(null);
+
+export function SmoothScroll({ children }: { children: ReactNode }) {
+  const [lenis, setLenis] = useState<Lenis | null>(null);
+
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const instance = new Lenis({
+      autoRaf: true,
+      // Snappier than Lenis' 0.1: the page catches up to the wheel sooner, so it feels
+      // attached to your hand instead of floating after it.
+      lerp: 0.14,
+      wheelMultiplier: 1,
+      smoothWheel: true,
+    });
+    setLenis(instance);
+    return () => {
+      instance.destroy();
+      setLenis(null);
+    };
+  }, []);
+
+  return <LenisContext value={lenis}>{children}</LenisContext>;
+}
+
+export function useLenis() {
+  return use(LenisContext);
+}
+
+/**
+ * Exponential ease-out: moves the instant you click, then settles softly. An ease-in start
+ * made jumps (logo → hero, nav → section) feel like they lagged behind the click.
+ */
+const easeOutExpo = (t: number) => (t >= 1 ? 1 : (1 - 2 ** (-10 * t)) / (1 - 2 ** -10));
+
+/** Glide options for a jump to `y`: 0.5s for short hops, up to 0.9s for the whole page. */
+export function glide(y: number) {
+  const distance = Math.abs(y - window.scrollY);
+  return { duration: Math.min(0.9, 0.5 + distance / 12000), easing: easeOutExpo };
+}
+
+/** Scroll to an element by id through Lenis, then move focus there for keyboard users. */
+export function scrollToId(lenis: Lenis | null, id: string, immediate = false) {
+  const target = document.getElementById(id);
+  if (!target) return false;
+  const focus = () => {
+    if (!target.hasAttribute("tabindex")) {
+      target.setAttribute("tabindex", "-1");
+      target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+    }
+    target.focus({ preventScroll: true });
+  };
+  if (lenis) {
+    const y = target.getBoundingClientRect().top + window.scrollY;
+    lenis.scrollTo(y, {
+      ...glide(y),
+      immediate,
+      onComplete: focus,
+    });
+  } else {
+    window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY);
+    focus();
+  }
+  return true;
+}
+
+export function scrollToTop(lenis: Lenis | null) {
+  if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
+  else window.scrollTo(0, 0);
+}
+
+/**
+ * Click handler for links to a spot on the current page: the glide starts on the click itself
+ * and the address updates quietly, instead of waiting for a router render first.
+ * Other links, and modified clicks, fall through to the router as usual.
+ */
+export function useSamePageJump() {
+  const lenis = useLenis();
+  const { pathname } = useLocation();
+  return (href: string) => (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const [rawPath, id = ""] = href.split("#");
+    const path = rawPath || "/";
+    if (path !== pathname || (id && !document.getElementById(id))) return;
+    event.preventDefault();
+    if (id) scrollToId(lenis, id);
+    else if (lenis) lenis.scrollTo(0, glide(0));
+    else window.scrollTo(0, 0);
+    window.history.replaceState(window.history.state, "", id ? `${path}#${id}` : path);
+  };
+}

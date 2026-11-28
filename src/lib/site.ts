@@ -1,11 +1,12 @@
 export const site = {
-  name: "(wired-in)",
-  url: "https://wiredin.gg",
+  name: "wired-in",
+  url: "https://wiredin.dev",
   description:
-    "wired-in builds applications and open-source tools, including cleanup for Windows. We started as the lovetaps Counter-Strike community in 2017.",
-  email: "wiredin@etebong.com",
+    "wired-in builds apps and open-source tools, like cleanup and yap for Windows. It all started with a tap: lovetaps, a Counter-Strike community, in 2017.",
+  email: "contact@wiredin.dev",
   github: "https://github.com/wiredincorp",
   discord: "https://discord.gg/y6kb6a9CcG",
+  discordInvite: "y6kb6a9CcG",
   steam: "https://steamcommunity.com/groups/lovetaps",
   reddit:
     "https://www.reddit.com/r/GlobalOffensive/comments/fv9d3m/so_i_added_flashboosting_on_my_csgo_server/",
@@ -16,13 +17,19 @@ export const site = {
     issues: "https://github.com/wiredincorp/cleanup/issues",
     discord: "https://discord.gg/5kRtCcNWU6",
   },
-  minecraft: "mc.etebong.com",
-  counterStrike: "cs.etebong.com:24044",
-  serverDetails: "https://etebong.com/servers",
+  yap: {
+    // Placeholder: swap for yap's real address once its site is live.
+    url: "https://yap-wiredin.vercel.app/",
+    version: "1.0",
+  },
+  minecraft: "mc.wiredin.dev",
+  counterStrike: "cs.wiredin.dev:24044",
 } as const;
 
 export const navigation = [
-  { label: "Work", href: "/#work" },
-  { label: "Our story", href: "/#story" },
+  { label: "Story", href: "/#story" },
+  { label: "Apps", href: "/#apps" },
   { label: "Servers", href: "/#servers" },
 ] as const;
+
+export const external = { target: "_blank", rel: "noopener noreferrer" } as const;

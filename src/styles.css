@@ -1,0 +1,407 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------- Tokens ---------- */
+
+:root {
+  --paper: #f7f7f2;
+  --ink: #0a0a0a;
+  --muted: #55554f; /* 6.98:1 on paper */
+  --line: rgb(10 10 10 / 0.14);
+  --surface: #ffffff;
+  --inv: #0a0a0a;
+  --inv-ink: #f7f7f2;
+  --inv-muted: #a3a39c; /* 7.8:1 on ink */
+  --inv-line: rgb(247 247 242 / 0.16);
+  --accent: #00ff88;
+  --accent-ink: #00703f; /* accent for small text on paper, 5.77:1 */
+  --inv-accent: #00ff88;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0a0a0a;
+    --ink: #f2f2ec;
+    --muted: #a3a39c;
+    --line: rgb(242 242 236 / 0.16);
+    --surface: #141413;
+    --inv: #f2f2ec;
+    --inv-ink: #0a0a0a;
+    --inv-muted: #55554f;
+    --inv-line: rgb(10 10 10 / 0.14);
+    --accent-ink: #00ff88;
+    --inv-accent: #00703f;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #0a0a0a;
+  --ink: #f2f2ec;
+  --muted: #a3a39c;
+  --line: rgb(242 242 236 / 0.16);
+  --surface: #141413;
+  --inv: #f2f2ec;
+  --inv-ink: #0a0a0a;
+  --inv-muted: #55554f;
+  --inv-line: rgb(10 10 10 / 0.14);
+  --accent-ink: #00ff88;
+  --inv-accent: #00703f;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-inv: var(--inv);
+  --color-inv-ink: var(--inv-ink);
+  --color-inv-muted: var(--inv-muted);
+  --color-inv-line: var(--inv-line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-inv-accent: var(--inv-accent);
+}
+
+@theme {
+  --color-signal: #00ff88;
+  --color-yap-paper: #f7f7f2;
+  --color-yap-ink: #0a0a0a;
+  --color-yap-volt: #a6ff00;
+  --color-yap-muted: #5a5a54; /* 6.46:1 on yap paper */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---------- App switcher: each app wears its own site's palette ---------- */
+
+/* cleanup: cool slate paper, slate-to-mint tones, Segoe UI Variable (from cleanup's site). */
+.app-cleanup {
+  --a-bg: #f2f4f3;
+  --a-ink: #111417;
+  --a-muted: #525c66;
+  --a-line: #d6dbda;
+  --a-card: #e9edeb;
+  --a-btn: #111417;
+  --a-btn-ink: #f2f4f3;
+  --a-btn-hover: #adf6b1;
+  --a-btn-hover-ink: #111417;
+  --a-display: #4a9a5c;
+  --a-tone-1: #557079;
+  --a-tone-2: #46756a;
+  --a-tone-3: #2f7a3d;
+  --a-tone-4: #1f7a35;
+  --a-font: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --win-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --win-font-display:
+    "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --w-mica:
+    radial-gradient(90% 70% at 0% 0%, #e5ebe7 0, transparent 60%),
+    radial-gradient(80% 60% at 100% 100%, #e4e5e4 0, transparent 60%), #f3f3f3;
+  --w-text: #1f1f1f;
+  --w-text2: #55575a;
+  --w-stroke: rgb(0 0 0 / 0.1);
+  --w-layer: rgb(255 255 255 / 0.5);
+  --w-card: #ffffff;
+  --w-field: #ffffff;
+  --w-hover: rgb(0 0 0 / 0.05);
+  --w-selected: rgb(26 122 74 / 0.11);
+  --w-button: #fbfbfb;
+  --w-dialog: #f9f9f9;
+  --w-accent: #1a7a4a;
+  --w-accent-ink: #ffffff;
+}
+
+/* yap: off-white, black and volt chartreuse, Inter + JetBrains Mono (from yap's site). */
+.app-yap {
+  --a-bg: #f7f7f2;
+  --a-ink: #0a0a0a;
+  --a-muted: #5a5a54;
+  --a-line: #d9d9d0;
+  --a-card: #ffffff;
+  --a-btn: #0a0a0a;
+  --a-btn-ink: #f7f7f2;
+  --a-btn-hover: #a6ff00;
+  --a-btn-hover-ink: #0a0a0a;
+  --a-volt: #a6ff00;
+  --a-volt-line: #7fc400;
+  --a-font: var(--font-sans);
+  --win-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --win-font-display:
+    "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --w-mica: #f1f1ec;
+  --w-text: #1b1b19;
+  --w-text2: #5e5e58;
+  --w-stroke: rgb(0 0 0 / 0.1);
+  --w-layer: transparent;
+  --w-card: #ffffff;
+  --w-field: #ffffff;
+  --w-hover: rgb(0 0 0 / 0.05);
+  --w-selected: rgb(0 0 0 / 0.06);
+  --w-button: #ffffff;
+  --w-dialog: #ffffff;
+  --w-accent: #3f6b00;
+  --w-accent-ink: #ffffff;
+  --w-curve: #3f6b00;
+  --w-volt: #7fc400;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app-cleanup {
+    --a-bg: #0e1113;
+    --a-ink: #eceeed;
+    --a-muted: #8aa2a9;
+    --a-line: #252b2f;
+    --a-card: #151a1d;
+    --a-btn: #adf6b1;
+    --a-btn-ink: #0e1113;
+    --a-btn-hover: #eceeed;
+    --a-btn-hover-ink: #0e1113;
+    --a-display: #adf6b1;
+    --a-tone-1: #8aa2a9;
+    --a-tone-2: #90baad;
+    --a-tone-3: #a1e5ab;
+    --a-tone-4: #adf6b1;
+  }
+  :root:not([data-theme="light"]) .app-yap {
+    --a-bg: #121211;
+    --a-ink: #f2f2ec;
+    --a-muted: #a3a39c;
+    --a-line: rgb(242 242 236 / 0.14);
+    --a-card: #1a1a19;
+    --a-btn: #a6ff00;
+    --a-btn-ink: #0a0a0a;
+    --a-btn-hover: #f2f2ec;
+    --a-btn-hover-ink: #0a0a0a;
+    --a-volt-line: #a6ff00;
+  }
+}
+
+:root[data-theme="dark"] .app-cleanup {
+  --a-bg: #0e1113;
+  --a-ink: #eceeed;
+  --a-muted: #8aa2a9;
+  --a-line: #252b2f;
+  --a-card: #151a1d;
+  --a-btn: #adf6b1;
+  --a-btn-ink: #0e1113;
+  --a-btn-hover: #eceeed;
+  --a-btn-hover-ink: #0e1113;
+  --a-display: #adf6b1;
+  --a-tone-1: #8aa2a9;
+  --a-tone-2: #90baad;
+  --a-tone-3: #a1e5ab;
+  --a-tone-4: #adf6b1;
+  --w-mica:
+    radial-gradient(90% 80% at 0% 0%, #24332b 0, transparent 65%),
+    radial-gradient(80% 70% at 100% 100%, #2a2f2b 0, transparent 60%), #1d201f;
+  --w-text: #f3f3f3;
+  --w-text2: #c2c8c4;
+  --w-stroke: rgb(255 255 255 / 0.09);
+  --w-layer: rgb(255 255 255 / 0.03);
+  --w-card: rgb(255 255 255 / 0.05);
+  --w-field: rgb(255 255 255 / 0.06);
+  --w-hover: rgb(255 255 255 / 0.06);
+  --w-selected: rgb(108 203 143 / 0.14);
+  --w-button: rgb(255 255 255 / 0.06);
+  --w-dialog: #2b2f2d;
+  --w-accent: #6ccb8f;
+  --w-accent-ink: #0e1113;
+}
+
+:root[data-theme="dark"] .app-yap {
+  --a-bg: #121211;
+  --a-ink: #f2f2ec;
+  --a-muted: #a3a39c;
+  --a-line: rgb(242 242 236 / 0.14);
+  --a-card: #1a1a19;
+  --a-btn: #a6ff00;
+  --a-btn-ink: #0a0a0a;
+  --a-btn-hover: #f2f2ec;
+  --a-btn-hover-ink: #0a0a0a;
+  --a-volt-line: #a6ff00;
+  --w-mica: #1c1c1a;
+  --w-text: #f2f2ec;
+  --w-text2: #a3a39c;
+  --w-stroke: rgb(255 255 255 / 0.08);
+  --w-card: #262624;
+  --w-field: rgb(255 255 255 / 0.05);
+  --w-hover: rgb(255 255 255 / 0.06);
+  --w-selected: rgb(255 255 255 / 0.07);
+  --w-button: rgb(255 255 255 / 0.06);
+  --w-dialog: #2a2a28;
+  --w-accent: #a6ff00;
+  --w-accent-ink: #0a0a0a;
+  --w-curve: #a6ff00;
+  --w-volt: #a6ff00;
+}
+
+/* Mini app windows (WinUI-style) take their --w-* tokens from the app classes above. */
+.win {
+  background: var(--w-mica);
+}
+
+.app-surface {
+  background-color: var(--a-bg);
+  color: var(--a-ink);
+  transition:
+    background-color 700ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 700ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---------- Base ---------- */
+
+@layer base {
+  html {
+    background: var(--paper);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: #0a0a0a;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  img {
+    max-width: 100%;
+  }
+}
+
+/* ---------- Theme switch: View Transitions circular reveal ---------- */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+/* The theme button's icon rides above the reveal: the old icon spins away and shrinks, the
+   new one spins in from the other side and settles with a slight overshoot. */
+::view-transition-group(theme-icon) {
+  z-index: 1;
+}
+::view-transition-old(theme-icon) {
+  animation: theme-icon-out 320ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(theme-icon) {
+  animation: theme-icon-in 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
+}
+@keyframes theme-icon-out {
+  to {
+    transform: rotate(90deg) scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes theme-icon-in {
+  from {
+    transform: rotate(-120deg) scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* Shader fades live in AsciiField (FADES): CSS masks on a live canvas flicker in Chrome. */
+
+/* ---------- Signals and loops ---------- */
+
+/* A light sweeping a card's rounded border: conic gradient clipped to a 1px ring. */
+@property --sweep {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.sweep {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--sweep),
+    transparent 0deg,
+    transparent 230deg,
+    color-mix(in oklab, var(--sweep-color, #a6ff00) 25%, transparent) 290deg,
+    var(--sweep-color, #a6ff00) 340deg,
+    transparent 360deg
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  animation: sweep 5.5s linear infinite;
+}
+
+@keyframes sweep {
+  to {
+    --sweep: 360deg;
+  }
+}
+
+.marquee-track {
+  animation: marquee 70s linear infinite;
+}
+
+@keyframes marquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.led-blink {
+  animation: led 2.4s ease-in-out infinite;
+}
+
+@keyframes led {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sweep,
+  .marquee-track,
+  .led-blink {
+    animation: none;
+  }
+  .sweep {
+    display: none;
+  }
+}

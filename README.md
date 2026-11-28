@@ -1,116 +1,96 @@
-# (wired-in)
+# wired-in
 
-The website for wired-in, an independent tech collective building applications,
-practical software solutions, and free, open-source software.
+The website for wired-in, an independent software collective building
+applications and free, open-source software, including cleanup and yap for
+Windows. Our roots are in lovetaps, a group of Counter-Strike movement players
+formed in 2017.
 
-Our roots are in lovetaps, a group of Counter-Strike movement players formed in
-2017. The site covers our software projects, community servers, and the 2020
-Reddit post about flashboosting. The collective’s account puts monthly players
-on the original Counter-Strike servers at 10,000.
+Live at https://wiredin.dev.
 
 ## Develop
 
-Use Bun 1.3.14 and Node.js 22.13+ (22.x), or Node.js 24+.
+Use Bun 1.3+.
 
 ```sh
 bun install --frozen-lockfile
-bun run dev
+bun run dev        # http://localhost:5173, bound to 0.0.0.0 for device previews
 ```
-
-Open http://localhost:3000. The development server binds to all interfaces for
-local device previews. No environment variables or Discord bot token are needed.
 
 ```sh
-bun run lint       # ESLint, including React and accessibility rules
-bun run typecheck  # Generate Next.js route types and check TypeScript
-bun run build      # Production build
-bun run check      # All three checks
-bun run start      # Serve an existing production build
+bun run lint       # Biome (lint + format check)
+bun run format     # Biome, writing fixes
+bun run typecheck  # TypeScript 7
+bun run build      # Client build, SSR build, then prerender every route
+bun run preview    # Serve dist/ on :4173
+bun run check      # lint + typecheck + build
+bun run brand      # Re-render OG cards, icons and social images from brand/spec.mjs
 ```
 
-Bun is the package manager; `bun.lock` is the authoritative lockfile. To update
-all direct dependencies to their latest stable releases, use `bun update --latest`
-and run the checks above. Dependency changes should be reviewed for compatibility.
+## Stack
 
-## Stack and structure
-
-- Next.js App Router and React Server Components
-- React, strict TypeScript, Tailwind CSS 4 and custom CSS
-- TypeScript 7 for CLI checks, alongside Microsoft’s TypeScript 6 compatibility
-  API for Next.js and ESLint. The check script calls the TypeScript 7 executable
-  explicitly to avoid competing compiler binaries.
-- Small client components for navigation, theme selection and address copying
-- Vercel Web Analytics, active when enabled on the deployment
-- Local logos and a product screenshot, SVG icons; no remote
-  font or image dependencies
+- Vite + React 19 + Bun, TypeScript, Tailwind CSS 4
+- `react-router` for routes; `scripts/prerender.ts` renders each route to static
+  HTML at build (`dist/<route>/index.html` and `dist/<route>.html`), plus
+  `404.html` and `sitemap.xml`. The client hydrates only markup rendered for the
+  current URL (`data-route` on `#root`).
+- `motion` for scroll storytelling, Lenis for smooth scrolling
+- A raw WebGL1 halftone shader (`src/components/HalftoneField.tsx`) with a
+  colour variant per theme and surface, masked so copy never sits on the dots
+- `@fontsource-variable/inter` and `@fontsource-variable/jetbrains-mono`
+- Vercel Web Analytics (production only, see `/privacy`)
 
 ```text
-src/app/                    Routes, shared root layout, styles, sitemap and robots
-src/components/layout/      Shared header, footer and content-page layout
-src/components/common/      Local SVG icons
-src/lib/site.ts              Site identity, contact details, links and navigation
+index.html                 Icons, manifest, no-flash theme script, <!--head-tags--> slot
+scripts/prerender.ts       Static HTML for every route (head tags, JSON-LD, route preloads), sitemap
+src/lib/meta.ts            Per-route canonical, Open Graph, Twitter tags and JSON-LD
+brand/                     Promo cards, icons and brand sheet, one spec for Penpot and PNG (see brand/README.md)
+vercel.json                Static build with Bun, clean URLs, cache headers
+src/routes.tsx             Routes with their titles and descriptions
+src/lib/site.ts            Site identity, links, server addresses
+src/lib/theme.ts           Theme store + View Transitions circular reveal
+src/lib/scroll.tsx         Lenis provider, anchor scrolling
+src/sections/              Home page sections
+src/pages/                 Content pages and 404
+src/components/            Nav, footer, shader, theme switch, shared UI
 ```
 
-The homepage features cleanup, the current Minecraft and Counter-Strike 2
-community servers, the lovetaps story, open-source work, and contact. Shared pages cover community,
-support, collaboration, privacy, terms, cookies and copyright.
+## Link previews
 
-Email links open the visitor's email client; product and community links open
-their respective websites. The server address has a copy button with a manual
-fallback if clipboard access is unavailable. No live server availability is
-claimed. The website has no contact-form backend, accounts, payments, file
-uploads, or external server polling.
+Each route in `src/routes.tsx` names a 1200×630 card from `public/og/`. The prerender writes
+`og:*`, `twitter:card=summary_large_image`, the canonical link and JSON-LD into that route's
+static HTML, with absolute URLs on https://wiredin.dev. `HeadSync` (`src/App.tsx`) applies the
+same tags on client navigation. The 404 page gets `noindex` and no canonical link.
 
-## Content and design
+To check a card, build, run `bun run preview`, then open
+`http://127.0.0.1:4173/og/<card>.png`, or view the tags with `curl -s http://127.0.0.1:4173/careers | grep -E 'og:|twitter:'`.
+After deploying, paste a URL into Discord, or use opengraph.xyz or the X Card Validator.
 
-The design uses an open Swiss grid, system typography, generous spacing, and
-existing project images without decorative frames or section dividers. Dark is
-the default theme; a visible header control switches between dark and light.
-The preference is saved locally as `wired-in-theme` and shared across pages
-and browser tabs. Both themes support reduced motion. The origins card uses
-`public/assets/images/bgoffice2.webp` as its background and
-`public/assets/images/cs2.webp` beside the lovetaps caption.
+## Deploy
 
-Cleanup information comes from its [website](https://cleanup-wiredin.vercel.app/)
-and [public repository](https://github.com/wiredincorp/cleanup). The featured
-image shows the interactive web preview in dark mode with sample data.
-The original app logo and its MIT license are stored in `public/assets/brand/`.
+Vercel builds with `vercel.json`: `framework: null`, `bun install --frozen-lockfile`,
+`bun run build`, output `dist/`. The prerender step runs on Bun. If the Vercel project still has
+the old Next.js preset in its dashboard settings, `vercel.json` overrides it. Hashed build output
+lives in `/static/` and is cached as immutable.
 
-Cleanup is a Windows 11 x64 preview. Link to its website for downloads and current
-release information instead of pinning executable download URLs here. The source
-is MIT licensed. Undo applies to eligible file moves, not application uninstalls.
-The GitHub organization is `wiredincorp`.
+## Themes
 
-Update the public origin, shared links and Minecraft address in `src/lib/site.ts`.
-`wiredin.gg` is the existing configured origin. The sitemap and metadata use that
-same origin. Minecraft uses `mc.etebong.com`; CS2 uses
-`cs.etebong.com:24044` and is marked under maintenance, as confirmed by the owner.
-Server details are linked at https://etebong.com/servers. These labels are
-editorial information, not automated availability readings. Version and access
-questions go to the community Discord.
+Light and dark, defaulting to the system setting. The choice is saved in
+`localStorage` as `wired-in-theme`; an inline script in `index.html` applies it
+before first paint and updates `<meta name="theme-color">`. Switching uses a
+circular reveal from the toggle (View Transitions API), instant where
+unsupported or with reduced motion.
 
-## Deployment
+## Content notes
 
-The site can be deployed to a Next.js-compatible host such as Vercel. No
-production deployment is required for local development. Deployment settings and
-live analytics delivery need verification on the actual host.
+- yap's site URL in `src/lib/site.ts` is a placeholder.
+- yap's screenshot is expected at `public/assets/images/yap-preview.png`
+  (1164×752). Until it exists, the yap block shows its icon on a `#F7F7F2` panel.
+- Server labels are editorial, not live availability readings. CS2 is marked
+  under maintenance.
 
 ## Historical references
 
 - [lovetaps on Steam](https://steamcommunity.com/groups/lovetaps)
 - [The flashboosting Reddit post](https://www.reddit.com/r/GlobalOffensive/comments/fv9d3m/so_i_added_flashboosting_on_my_csgo_server/)
 
-Original website layout and initial design: shie. The 2026 refocus features current software work alongside the collective’s roots.
-
-## Dependency verification
-
-A fresh frozen-lockfile install, lint, TypeScript 7 CLI check, and production
-build were verified during the 2026 refocus. The browser checks covered desktop
-and mobile layouts, navigation, all content routes, the 404 page, the sitemap,
-robots and social preview image.
-
-The production dependency audit is clean as of October 23, 2026. The full audit
-still reports [GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm)
-in `braces`, through Next.js's ESLint plugin's development dependency chain. The
-advisory currently lists no patched version; no speculative dependency override
-is applied.
+Original website layout and initial design: shie.

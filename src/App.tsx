@@ -1,4 +1,4 @@
-import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
+import { LazyMotion, MotionConfig } from "motion/react";
 import { Suspense, useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router";
 import { Footer } from "@/components/Footer";
@@ -40,12 +40,15 @@ function HeadSync() {
   return null;
 }
 
+const loadMotionFeatures = () => import("@/lib/motionFeatures").then((mod) => mod.default);
+
 export function App() {
   useEffect(() => watchSystemTheme(), []);
 
   return (
-    // `m.*` components + domAnimation instead of the full `motion.*` bundle.
-    <LazyMotion features={domAnimation} strict>
+    // `m.*` components instead of the full `motion.*` bundle, with the animation features
+    // fetched after hydration rather than shipped up front.
+    <LazyMotion features={loadMotionFeatures} strict>
       <MotionConfig reducedMotion="user">
         <SmoothScroll>
           <ScrollManager />

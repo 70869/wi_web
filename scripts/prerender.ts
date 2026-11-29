@@ -2,7 +2,7 @@
  * Prerender every route to static HTML after `vite build` + the SSR build.
  * Writes dist/<route>/index.html, dist/404.html and dist/sitemap.xml, then drops dist-ssr.
  */
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -30,6 +30,15 @@ const manifest = JSON.parse(await readFile(join(dist, ".vite/manifest.json"), "u
   string,
   ManifestChunk
 >;
+
+/**
+ * The Latin subset of Inter sets every headline, including the hero (the LCP element). Without a
+ * preload the browser only discovers it after the CSS has downloaded and parsed.
+ */
+const criticalFonts = (await readdir(join(dist, "static")))
+  .filter((f) => /^inter-latin-wght-normal-.+\.woff2$/.test(f))
+  .map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/${f}">`);
+if (!criticalFonts.length) throw new Error("prerender: Inter Latin woff2 not found in dist/static");
 
 /** The route's lazy chunk and everything it imports, minus what index.html already loads. */
 function routePreloads(source: string) {
@@ -65,6 +74,7 @@ function documentFor(page: PageRoute, appHtml: string, indexable: boolean, route
   const head = [
     entry.renderHeadTags(entry.headTags(page, { indexable })),
     `<script type="application/ld+json">${entry.structuredData(page)}</script>`,
+    ...criticalFonts,
     ...routePreloads(page.source),
   ].join("\n    ");
   return (

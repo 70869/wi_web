@@ -36,7 +36,9 @@ export default defineConfig(({ mode }) => ({
     manifest: true,
     rolldownOptions: {
       output: {
-        // Long-lived vendor chunks: app edits don't bust React or motion in visitors' caches.
+        // Long-lived vendor chunks: app edits don't bust React in visitors' caches. motion is
+        // left to Rolldown on purpose: one motion chunk would pull LazyMotion's animation
+        // features (lib/motionFeatures.ts) back into the first load.
         codeSplitting: {
           groups: [
             {
@@ -45,11 +47,6 @@ export default defineConfig(({ mode }) => ({
               priority: 3,
             },
             { name: "router", test: /node_modules[\\/]react-router[\\/]/, priority: 2 },
-            {
-              name: "motion",
-              test: /node_modules[\\/](motion|motion-dom|motion-utils|framer-motion|lenis)[\\/]/,
-              priority: 1,
-            },
           ],
         },
       },

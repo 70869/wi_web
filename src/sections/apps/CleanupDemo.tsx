@@ -153,7 +153,15 @@ export function CleanupDemo() {
       {/* Title bar */}
       <div className="flex h-10 shrink-0 items-center justify-between pl-3 text-[12px]">
         <span className="flex items-center gap-2">
-          <img src="/assets/brand/cleanup.svg" alt="" width={16} height={16} className="size-4" />
+          <img
+            loading="lazy"
+            decoding="async"
+            src="/assets/brand/cleanup.svg"
+            alt=""
+            width={16}
+            height={16}
+            className="size-4"
+          />
           cleanup
         </span>
         <WindowButtons />

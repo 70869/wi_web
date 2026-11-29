@@ -129,7 +129,15 @@ export function Apps() {
                     : "text-(--a-muted) hover:text-(--a-ink)"
                 }`}
               >
-                <img src={app.icon} alt="" width={18} height={18} className="size-[18px]" />
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  src={app.icon}
+                  alt=""
+                  width={18}
+                  height={18}
+                  className="size-[18px]"
+                />
                 {app.name}
               </button>
             ))}
@@ -225,7 +233,15 @@ function ArrowButton({
 function AppHead({ icon, name, meta }: { icon: string; name: string; meta: ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <img src={icon} alt="" width={44} height={44} className="size-11" />
+      <img
+        loading="lazy"
+        decoding="async"
+        src={icon}
+        alt=""
+        width={44}
+        height={44}
+        className="size-11"
+      />
       <div className="flex flex-col gap-1.5">
         <span className="text-[20px] font-bold leading-none tracking-[-0.04em]">{name}</span>
         <Label className="text-(--a-muted)">{meta}</Label>

@@ -163,7 +163,15 @@ export function YapDemo() {
       {/* Title bar */}
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 pl-3 text-[12.5px]">
         <span className="flex min-w-0 items-center gap-2">
-          <img src="/assets/brand/yap.svg" alt="" width={18} height={18} className="size-[18px]" />
+          <img
+            loading="lazy"
+            decoding="async"
+            src="/assets/brand/yap.svg"
+            alt=""
+            width={18}
+            height={18}
+            className="size-[18px]"
+          />
           <span className="font-semibold">yap</span>
           <span
             aria-hidden="true"

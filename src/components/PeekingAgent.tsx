@@ -30,35 +30,53 @@ export function PeekingAgent({
     if (!box || !canvas || !cursorHost) return;
     if (!matchMedia(media).matches) return;
 
-    let cancelled = false;
+    let alive = true;
+    let started = false;
     let dispose: (() => void) | undefined;
+    let near = false;
+    let scrolled = window.scrollY > 0;
+    // three.js and the model are the heaviest things on the page, so they wait for two things:
+    // the box being within a screen of the viewport, and the visitor having scrolled at all.
+    // On desktop he sits just below the fold, so without the second the first view paid for him.
+    const load = () => {
+      if (!alive || started || !near || !scrolled) return;
+      started = true;
+      io.disconnect();
+      removeEventListener("scroll", onScroll);
+      import("@/lib/peekScene")
+        .then(({ mountPeekScene }) => {
+          if (!alive) return;
+          dispose = mountPeekScene({
+            box,
+            canvas,
+            cursorHost,
+            gaze: () => gazeRef.current,
+            camY,
+            onReady: () => setReady(true),
+          }).dispose;
+        })
+        .catch(() => {
+          // Decorative; no WebGL or a failed chunk just means no agent.
+        });
+    };
+    const onScroll = () => {
+      scrolled = true;
+      load();
+    };
     const io = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        import("@/lib/peekScene")
-          .then(({ mountPeekScene }) => {
-            if (cancelled) return;
-            dispose = mountPeekScene({
-              box,
-              canvas,
-              cursorHost,
-              gaze: () => gazeRef.current,
-              camY,
-              onReady: () => setReady(true),
-            }).dispose;
-          })
-          .catch(() => {
-            // Decorative; no WebGL or a failed chunk just means no agent.
-          });
+        near = entries.some((e) => e.isIntersecting);
+        load();
       },
-      { rootMargin: "600px 0px" },
+      { rootMargin: "100% 0px" },
     );
     io.observe(box);
+    if (!scrolled) addEventListener("scroll", onScroll, { passive: true, once: true });
 
     return () => {
-      cancelled = true;
+      alive = false;
       io.disconnect();
+      removeEventListener("scroll", onScroll);
       dispose?.();
     };
   }, [gazeRef, media, camY]);

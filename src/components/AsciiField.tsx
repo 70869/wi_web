@@ -258,10 +258,29 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
   /** Bumped when the browser hands back a lost WebGL context, to rebuild everything on it. */
   const [generation, setGeneration] = useState(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `generation` only forces a rebuild
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `generation` only forces a rebuild; setup reads the rest
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // Shader compiles and the first frames are the heaviest main-thread work on the page. Wait
+    // until the browser is idle so they don't hold up the hero text or hydration.
+    let teardown: (() => void) | undefined;
+    let cancelled = false;
+    const begin = () => {
+      if (!cancelled) teardown = setup(canvas);
+    };
+    // Safari has no requestIdleCallback yet.
+    const hasIdle = typeof requestIdleCallback === "function";
+    const idle = hasIdle ? requestIdleCallback(begin, { timeout: 1500 }) : setTimeout(begin, 300);
+    return () => {
+      cancelled = true;
+      if (hasIdle) cancelIdleCallback(idle as number);
+      else clearTimeout(idle);
+      teardown?.();
+    };
+  }, [cell, surface, fade, generation]);
+
+  function setup(canvas: HTMLCanvasElement): (() => void) | undefined {
     const gl = canvas.getContext("webgl", {
       antialias: false,
       alpha: false,
@@ -471,6 +490,7 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
       setFade();
       // Resizing the backing store clears it; paint now rather than show a blank frame.
       draw(time);
+      canvas.dataset.ready = "";
     };
 
     const frame = (now: number) => {
@@ -561,10 +581,16 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
       gl.deleteShader(cellFs);
       gl.deleteShader(drawFs);
     };
-  }, [cell, surface, fade, generation]);
+  }
 
   if (failed) return <Fallback surface={surface} className={className} style={style} />;
-  return <canvas ref={canvasRef} className={`block ${className}`} style={style} />;
+  return (
+    <canvas
+      ref={canvasRef}
+      className={`block opacity-0 transition-opacity duration-700 data-ready:opacity-100 ${className}`}
+      style={style}
+    />
+  );
 }
 
 /** No WebGL: a plain field in the same palette. */

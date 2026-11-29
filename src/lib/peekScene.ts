@@ -17,6 +17,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 /**
@@ -28,6 +29,10 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
  * local bone axes.
  */
 
+/**
+ * Meshopt-compressed (gltf-transform meshopt): about a third smaller over the wire than the
+ * original, which lives in git history if it ever needs re-exporting.
+ */
 const MODEL_URL = "/assets/models/idf.glb";
 /** Feet to crown in the source file's units. */
 const MODEL_HEIGHT = 80;
@@ -234,7 +239,7 @@ export function mountPeekScene({
 
   let rig: Rig | null = null;
 
-  new GLTFLoader().load(
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
     MODEL_URL,
     (gltf) => {
       if (disposed) return;

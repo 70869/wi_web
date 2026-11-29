@@ -48,6 +48,8 @@ function ServerCard({
     >
       <div className="flex items-start justify-between gap-4">
         <img
+          loading="lazy"
+          decoding="async"
           src={icon}
           alt=""
           width={56}
@@ -91,6 +93,8 @@ function DiscordCard() {
       <div className="flex items-center gap-4">
         {status?.icon ? (
           <img
+            loading="lazy"
+            decoding="async"
             src={status.icon}
             alt=""
             width={56}

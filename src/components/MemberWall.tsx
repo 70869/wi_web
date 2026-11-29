@@ -76,6 +76,8 @@ export function MemberWall() {
       {/* Frosted photos, full card */}
       {photos.map((photo, i) => (
         <img
+          loading="lazy"
+          decoding="async"
           key={photo.name}
           src={photo.src}
           alt=""
@@ -96,6 +98,8 @@ export function MemberWall() {
       <div className="absolute inset-x-0 top-0 h-[280px] [mask-image:linear-gradient(to_bottom,#000_30%,rgb(0_0_0/0.957)_38.75%,rgb(0_0_0/0.844)_47.5%,rgb(0_0_0/0.684)_56.25%,rgb(0_0_0/0.5)_65%,rgb(0_0_0/0.316)_73.75%,rgb(0_0_0/0.156)_82.5%,rgb(0_0_0/0.043)_91.25%,transparent_100%)] md:inset-x-auto md:inset-y-0 md:right-0 md:h-auto md:w-[62%] md:[mask-image:linear-gradient(to_left,#000_18%,rgb(0_0_0/0.991)_26.2%,rgb(0_0_0/0.942)_34.4%,rgb(0_0_0/0.837)_42.6%,rgb(0_0_0/0.683)_50.8%,rgb(0_0_0/0.5)_59%,rgb(0_0_0/0.317)_67.2%,rgb(0_0_0/0.163)_75.4%,rgb(0_0_0/0.058)_83.6%,rgb(0_0_0/0.009)_91.8%,transparent_100%)]">
         {photos.map((photo, i) => (
           <img
+            loading="lazy"
+            decoding="async"
             key={photo.name}
             src={photo.src}
             alt=""

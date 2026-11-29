@@ -10,6 +10,7 @@ export const site = {
   steam: "https://steamcommunity.com/groups/lovetaps",
   reddit:
     "https://www.reddit.com/r/GlobalOffensive/comments/fv9d3m/so_i_added_flashboosting_on_my_csgo_server/",
+  announcement: "https://youtu.be/i3GCChviyrA",
   cleanup: {
     url: "https://cleanup-wiredin.vercel.app/",
     preview: "https://cleanup-wiredin.vercel.app/#app-preview",

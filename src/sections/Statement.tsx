@@ -20,14 +20,15 @@ const route = [
     link: { href: site.reddit, label: "The original post" },
   },
   {
-    year: "10,000",
-    title: "Monthly players",
-    body: "On our original Counter-Strike servers, in those days.",
+    year: "2023",
+    title: "wired-in",
+    body: "We announced wired-in. By then our servers had 10,000 monthly players.",
+    link: { href: site.announcement, label: "The announcement" },
   },
   {
     year: "Today",
-    title: "wired-in",
-    body: "A collective making applications and open-source tools, and still hosting game servers for the community that brought us together.",
+    title: "Apps, tools and servers",
+    body: "We make applications and open-source tools, and still host game servers for the community that brought us together.",
   },
 ];
 
@@ -172,7 +173,8 @@ export function Statement() {
       <div className="mx-auto mt-6 grid max-w-[1280px] gap-12 px-4 md:mt-28 md:grid-cols-[1fr_1.4fr] md:px-8">
         <p className="max-w-[34ch] text-[20px] leading-[1.4] tracking-[-0.01em] md:text-[24px]">
           We started as lovetaps, a collective that changed how CS:GO players think about movement.
-          Today we’re gamers, devs, artists, designers and editors building the future as wired-in.
+          Today we’re gamers, devs, artists, designers and editors building apps, tools and servers
+          as wired-in.
         </p>
         <ol className="flex flex-col">
           {route.map((r, i) => (

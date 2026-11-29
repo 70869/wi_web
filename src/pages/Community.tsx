@@ -11,9 +11,10 @@ export default function Community() {
     >
       <ContentSection n="01" title="The lovetaps days.">
         <p>
-          lovetaps began in 2017 as a group of Counter-Strike players. We hosted servers to bring
-          back the movement mechanics we missed. A 2020 Reddit post about flashboosting helped more
-          players find us. Our servers reached 10,000 monthly players in those days.
+          lovetaps began in 2017 as a collective of CS:GO players who changed the way the community
+          thinks about movement. In 2020 we opened servers to build the experience the community was
+          missing, and a Reddit post about flashboosting helped more players find us. Our servers
+          reached 10,000 monthly players in those days.
         </p>
         <div className="flex flex-col items-start gap-3">
           <TextLink href={site.steam}>The original Steam group</TextLink>

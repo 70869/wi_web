@@ -6,7 +6,10 @@ import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
+import { startReloadsAtTop } from "./lib/scroll";
 import { pageFor } from "./routes";
+
+startReloadsAtTop();
 
 const root = document.getElementById("root");
 if (root) {

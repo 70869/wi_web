@@ -3,20 +3,20 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 
 import { PeekingAgent } from "@/components/PeekingAgent";
 import { type SectionOffset, useSectionProgress } from "@/components/ScrollFx";
 import { Label, Quoted, TextLink } from "@/components/ui";
-import { DESKTOP_MOTION_MEDIA, useMediaQuery } from "@/lib/media";
+import { useMediaQuery } from "@/lib/media";
 import { site } from "@/lib/site";
 
 const route = [
   {
     year: "2017",
     title: "lovetaps",
-    body: "Counter-Strike players hosting servers to bring back the movement mechanics we missed.",
+    body: "A collective of CS:GO players who changed the way the community thinks about movement.",
     link: { href: site.steam, label: "lovetaps on Steam" },
   },
   {
     year: "2020",
-    title: "Flashboosting",
-    body: "A Reddit post about adding flashboosting to our server helped more players find us.",
+    title: "Our servers",
+    body: "We opened servers to build the experience the community was missing. A Reddit post about adding flashboosting helped more players find us.",
     link: { href: site.reddit, label: "The original post" },
   },
   {
@@ -46,7 +46,7 @@ const names = [
 ];
 
 /**
- * Headline lines and how far they drift across the available space on desktop.
+ * Headline lines and how far they drift across the available space as the section scrolls by.
  * A line wider than the available space pans between its start and end.
  */
 const lines = [
@@ -119,8 +119,8 @@ export function Statement() {
   const ref = useRef<HTMLElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
   const marqueeRef = useRef<HTMLDivElement>(null);
-  const desktopMotion = useMediaQuery(DESKTOP_MOTION_MEDIA);
-  const { xs, lineRefs } = useHeadlineDrift(ref, headlineRef, desktopMotion);
+  const motionOk = useMediaQuery("(prefers-reduced-motion: no-preference)");
+  const { xs, lineRefs } = useHeadlineDrift(ref, headlineRef, motionOk);
   const marqueeInView = useInView(marqueeRef);
 
   return (
@@ -132,7 +132,7 @@ export function Statement() {
     >
       <div className="mx-auto flex max-w-[1280px] items-center justify-between px-4 md:px-8">
         <Label className="text-inv-muted">01 / Our story</Label>
-        <Quoted className="text-inv-accent">Since 2017</Quoted>
+        <Quoted className="text-inv-accent">Est. 2017</Quoted>
       </div>
 
       <div className="relative mt-14 md:mt-20">
@@ -148,7 +148,7 @@ export function Statement() {
                 lineRefs.current[i] = el;
               }}
               style={{ x: xs[i] }}
-              className={`block md:w-max md:whitespace-nowrap ${line.className}`}
+              className={`block w-max whitespace-nowrap ${line.className}`}
             >
               {line.text}
             </m.span>
@@ -171,8 +171,8 @@ export function Statement() {
 
       <div className="mx-auto mt-6 grid max-w-[1280px] gap-12 px-4 md:mt-28 md:grid-cols-[1fr_1.4fr] md:px-8">
         <p className="max-w-[34ch] text-[20px] leading-[1.4] tracking-[-0.01em] md:text-[24px]">
-          We started as lovetaps, a group of Counter-Strike players. Today we’re a collective of
-          developers, designers and players building software as wired-in.
+          We started as lovetaps, a collective that changed how CS:GO players think about movement.
+          Today we’re gamers, devs, artists, designers and editors building the future as wired-in.
         </p>
         <ol className="flex flex-col">
           {route.map((r, i) => (

@@ -98,3 +98,26 @@ export function useSamePageJump() {
     window.history.replaceState(window.history.state, "", id ? `${path}#${id}` : path);
   };
 }
+
+/**
+ * A refresh starts at the top instead of wherever the browser last left off, so the page
+ * opens on the hero and every scroll effect plays from its start. Links to a #section keep
+ * their target. Call once at boot.
+ */
+export function startReloadsAtTop() {
+  // Browsers decide whether to restore before any script runs, so opt out while the page
+  // unloads. A page kept in the back/forward cache comes back untouched either way.
+  addEventListener("pagehide", () => {
+    history.scrollRestoration = "manual";
+  });
+  if (history.scrollRestoration !== "manual") return;
+  if (!location.hash) window.scrollTo(0, 0);
+  // Hand restoration back once the visitor takes over, so back/forward between pages on the
+  // site still return to their spot.
+  const inputs = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
+  const restore = () => {
+    history.scrollRestoration = "auto";
+    for (const type of inputs) removeEventListener(type, restore);
+  };
+  for (const type of inputs) addEventListener(type, restore, { passive: true });
+}

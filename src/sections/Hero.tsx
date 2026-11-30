@@ -63,9 +63,7 @@ export function Hero() {
         <div className="hero-copy-enter flex shrink-0 flex-col gap-4 rounded-2xl bg-paper md:mb-[1.2vw] md:w-[320px]">
           <p className="text-[18px] font-semibold leading-[1.2] tracking-[-0.03em] md:text-[22px] md:leading-[1.15]">
             We make things work.
-            <span className="block text-muted">
-              A collective building applications and open-source tools for everyday problems.
-            </span>
+            <span className="block text-muted">Apps, tools and servers.</span>
           </p>
           <div className="flex flex-wrap gap-2">
             <ButtonLink href="/#apps">See the work</ButtonLink>

@@ -160,8 +160,7 @@ export function ServerSpec() {
           A place to play.
         </h2>
         <p className="max-w-[40ch] text-[17px] leading-[1.5] text-muted md:justify-self-end">
-          Our Minecraft and Counter-Strike 2 servers, run for the community that started as
-          lovetaps.{" "}
+          Minecraft and Counter-Strike 2. Still up for the people who were there first.{" "}
           <TextLink href={site.discord} className="text-[17px]">
             Community Discord
           </TextLink>

@@ -10,25 +10,25 @@ const route = [
   {
     year: "2017",
     title: "lovetaps",
-    body: "A collective of CS:GO players who changed the way the community thinks about movement.",
+    body: "CS:GO players who changed how the community thinks about movement.",
     link: { href: site.steam, label: "lovetaps on Steam" },
   },
   {
     year: "2020",
     title: "Our servers",
-    body: "We opened servers to build the experience the community was missing. A Reddit post about adding flashboosting helped more players find us.",
+    body: "We built the servers the scene was missing. A Reddit post about flashboosting spread the word.",
     link: { href: site.reddit, label: "The original post" },
   },
   {
     year: "2023",
     title: "wired-in",
-    body: "We announced wired-in. By then our servers had 10,000 monthly players.",
+    body: "We announced wired-in. 10,000 players a month by then.",
     link: { href: site.announcement, label: "The announcement" },
   },
   {
     year: "Today",
     title: "Apps, tools and servers",
-    body: "We make applications and open-source tools, and still host game servers for the community that brought us together.",
+    body: "Apps and open-source tools. The servers stay up for the people who brought us here.",
   },
 ];
 
@@ -172,8 +172,7 @@ export function Statement() {
 
       <div className="mx-auto mt-6 grid max-w-[1280px] gap-12 px-4 md:mt-28 md:grid-cols-[1fr_1.4fr] md:px-8">
         <p className="max-w-[34ch] text-[20px] leading-[1.4] tracking-[-0.01em] md:text-[24px]">
-          We started as lovetaps, a collective that changed how CS:GO players think about movement.
-          Today we’re gamers, devs, artists, designers and editors building apps, tools and servers
+          We started as lovetaps. Now we’re gamers, devs, artists, designers and editors, building
           as wired-in.
         </p>
         <ol className="flex flex-col">

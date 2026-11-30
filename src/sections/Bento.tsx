@@ -70,13 +70,13 @@ export function Bento() {
           <Label className="relative text-muted">Open source / MIT</Label>
           <div className="relative mt-auto flex flex-col items-start gap-4 pt-8">
             <h3 className="text-[30px] font-bold leading-[0.95] tracking-[-0.045em] md:text-[36px]">
-              Open-source software.
+              Open source.
             </h3>
             <p className="max-w-[42ch] text-[17px] leading-[1.5] text-muted">
-              What we build is open. Read the code, contribute to a project, or build on it.
+              Read it. Fork it. Build on it.
             </p>
             <TextLink href={site.github} className="text-[15px]">
-              See our work on GitHub
+              GitHub
             </TextLink>
           </div>
         </Card>
@@ -110,7 +110,7 @@ export function Bento() {
               motive?
             </h3>
             <p className="mt-2 max-w-[30ch] text-[15px] text-muted md:mt-4 md:text-[17px] md:leading-[1.5]">
-              Developers, designers and anyone who wants to push the future with us.
+              If you make things, we should talk.
             </p>
             <Link
               to="/careers"
@@ -154,11 +154,10 @@ export function Bento() {
               Private by default.
             </h3>
             <p className="max-w-[42ch] text-[17px] leading-[1.5] text-muted">
-              Privacy is a default, not a setting you have to find. Software should do its job
-              without watching you do it, and say plainly what it needs and why.
+              Software should do its job without watching you do it.
             </p>
             <TextLink href="/privacy" className="text-[15px]">
-              Read our privacy notes
+              Privacy notes
             </TextLink>
           </div>
         </Card>

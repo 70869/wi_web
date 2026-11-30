@@ -23,7 +23,7 @@ export default function NotFound() {
           <Label className="text-muted">Not found</Label>
           <p className="text-[22px] font-semibold leading-[1.15] tracking-[-0.03em]">
             Nothing is wired in here.
-            <span className="block text-muted">Head back to find our projects and community.</span>
+            <span className="block text-muted">Head back.</span>
           </p>
           <HomeLink className={buttonClass("solid", "w-fit")}>Back to wired-in</HomeLink>
         </div>

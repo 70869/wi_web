@@ -40,9 +40,7 @@ export function Footer() {
             <HomeLink className="w-fit text-[28px] font-bold tracking-[-0.05em]">
               <Wordmark />
             </HomeLink>
-            <p className="max-w-[28ch] text-[15px] text-[#a3a39c]">
-              Independent software. Collective spirit.
-            </p>
+            <p className="max-w-[28ch] text-[15px] text-[#a3a39c]">For the scene.</p>
           </div>
           <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
             {columns.map((col) => (

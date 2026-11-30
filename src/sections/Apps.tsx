@@ -342,8 +342,8 @@ function YapSlide({ showDemo }: { showDemo: boolean }) {
             Your chain.
           </h3>
           <p className="max-w-[40ch] text-[17px] leading-[1.5] text-(--a-muted)">
-            A native Windows 11 microphone processor. Build a chain of effects or VST3 plugins, then
-            send your processed voice to Discord, OBS or any app through a virtual cable.
+            A microphone processor for Windows 11. Chain effects and VST3 plugins, then send your
+            voice to Discord, OBS or anything else.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <a href={site.yap.url} {...external} className={appButton}>

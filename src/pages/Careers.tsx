@@ -6,14 +6,11 @@ export default function Careers() {
   return (
     <ContentPage
       label="Build with us"
-      title="Curious minds welcome."
-      intro="We welcome developers, designers, and anyone interested in collaborating on software."
+      title="Make something with us."
+      intro="Developers, designers, anyone who makes things."
     >
       <ContentSection n="01" title="Start with a conversation.">
-        <p>
-          Interested in collaborating with wired-in? Tell us what you enjoy making, share something
-          you’ve worked on, and let us know what you have in mind.
-        </p>
+        <p>Tell us what you make. Send something you’ve worked on.</p>
         <ButtonLink href={`mailto:${site.email}?subject=Building%20with%20wired-in`}>
           Get in touch ↗
         </ButtonLink>

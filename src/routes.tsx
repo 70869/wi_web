@@ -21,37 +21,37 @@ export type PageRoute = {
   preload: () => Promise<void>;
 };
 
-const suffix = " | wired-in";
+const prefix = "wired-in ";
 
-/** Link-preview cards (1200×630), designed in Penpot (see brand/README.md). */
+/** Link-preview cards (1200×630): the mark and one tag, nothing the embed text already says. See brand/README.md. */
 export const cards = {
   site: {
     src: "/og/wired-in.png",
-    alt: "wired-in: applications and open-source tools. From lovetaps, since 2017. wiredin.dev",
+    alt: "The wired-in mark in a field of green dots. Est. 2017.",
     width: 1200,
     height: 630,
   },
   community: {
     src: "/og/community.png",
-    alt: "wired-in Community: from lovetaps and movement servers to cleanup, yap and open source.",
+    alt: "The wired-in mark in a field of green dots. Community.",
     width: 1200,
     height: 630,
   },
   careers: {
     src: "/og/careers.png",
-    alt: "wired-in Build with us: collaboration, applications and open-source software.",
+    alt: "The wired-in mark in a field of green dots. Careers.",
     width: 1200,
     height: 630,
   },
   support: {
     src: "/og/support.png",
-    alt: "wired-in Support: help with cleanup for Windows, wired-in projects and community servers.",
+    alt: "The wired-in mark in a field of green dots. Support.",
     width: 1200,
     height: 630,
   },
   legal: {
     src: "/og/legal.png",
-    alt: "wired-in Legal: privacy, website terms, cookies and copyright.",
+    alt: "The wired-in mark in a field of green dots. Legal.",
     width: 1200,
     height: 630,
   },
@@ -92,64 +92,57 @@ function lazyPage(source: string, load: () => Promise<{ default: ComponentType }
 export const pages: PageRoute[] = [
   {
     path: "/",
-    title: "wired-in | Applications, solutions & open source",
+    title: "wired-in",
     description: site.description,
     image: cards.site,
     ...lazyPage("src/pages/Home.tsx", () => import("@/pages/Home")),
   },
   {
     path: "/community",
-    title: `Community${suffix}`,
-    description:
-      "The people behind wired-in. From lovetaps and movement servers to cleanup, yap and open-source software.",
+    title: `${prefix}community`,
+    description: "the people behind it. from lovetaps to now.",
     image: cards.community,
     ...lazyPage("src/pages/Community.tsx", () => import("@/pages/Community")),
   },
   {
     path: "/careers",
-    title: `Build with us${suffix}`,
-    description:
-      "Build with wired-in. We welcome developers, designers, and anyone interested in collaborating on applications and open-source software.",
+    title: `${prefix}careers`,
+    description: "if you make things, we should talk.",
     image: cards.careers,
     ...lazyPage("src/pages/Careers.tsx", () => import("@/pages/Careers")),
   },
   {
     path: "/support",
-    title: `Support${suffix}`,
-    description:
-      "Get help with cleanup for Windows, other wired-in projects, and our Minecraft and Counter-Strike 2 community servers. Report bugs or ask questions.",
+    title: `${prefix}support`,
+    description: "help with cleanup, our projects and the servers.",
     image: cards.support,
     ...lazyPage("src/pages/Support.tsx", () => import("@/pages/Support")),
   },
   {
     path: "/privacy",
-    title: `Privacy${suffix}`,
-    description:
-      "How the wired-in website handles visitor information: no accounts, no cookies set by the site, aggregate analytics, and what happens when you contact us.",
+    title: `${prefix}privacy`,
+    description: "no accounts. no cookies. what happens when you write to us.",
     image: cards.legal,
     ...lazyPage("src/pages/Privacy.tsx", () => import("@/pages/Privacy")),
   },
   {
     path: "/terms",
-    title: `Website terms${suffix}`,
-    description:
-      "Terms for using the wired-in website, plus how our applications and open-source projects are offered, with history notes and external links.",
+    title: `${prefix}terms`,
+    description: "the rules for this site and the things we make.",
     image: cards.legal,
     ...lazyPage("src/pages/Terms.tsx", () => import("@/pages/Terms")),
   },
   {
     path: "/cookies",
-    title: `Cookies & storage${suffix}`,
-    description:
-      "Cookies and browser storage on the wired-in website: the site sets no cookies, and your theme choice stays in your own browser.",
+    title: `${prefix}cookies`,
+    description: "this site sets no cookies. your theme stays in your browser.",
     image: cards.legal,
     ...lazyPage("src/pages/Cookies.tsx", () => import("@/pages/Cookies")),
   },
   {
     path: "/dmca",
-    title: `Copyright inquiries${suffix}`,
-    description:
-      "Contact wired-in about content permissions or copyright concerns on this website, and find out how licenses work for our open-source software.",
+    title: `${prefix}copyright`,
+    description: "copyright, permissions and how our licenses work.",
     image: cards.legal,
     ...lazyPage("src/pages/Dmca.tsx", () => import("@/pages/Dmca")),
   },
@@ -157,8 +150,8 @@ export const pages: PageRoute[] = [
 
 export const notFound: PageRoute = {
   path: "*",
-  title: `Page not found${suffix}`,
-  description: "This page doesn’t exist. Head back to wired-in to find our projects and community.",
+  title: `${prefix}not found`,
+  description: "nothing here.",
   image: cards.site,
   ...lazyPage("src/pages/NotFound.tsx", () => import("@/pages/NotFound")),
 };

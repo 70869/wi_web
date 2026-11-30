@@ -31,8 +31,6 @@ export function headTags(page: PageRoute, { indexable = true } = {}): HeadTag[] 
       ? [{ tag: "link", rel: "canonical", href: url } as const]
       : [meta("name", "robots", "noindex")]),
     meta("property", "og:type", "website"),
-    meta("property", "og:site_name", site.name),
-    meta("property", "og:locale", "en_US"),
     meta("property", "og:title", page.title),
     meta("property", "og:description", page.description),
     meta("property", "og:url", url),
@@ -69,7 +67,6 @@ export function structuredData(page: PageRoute) {
     "@type": "Organization",
     "@id": `${site.url}/#organization`,
     name: "wired-in",
-    alternateName: "(wired-in)",
     url: `${site.url}/`,
     logo: absolute("/icons/icon-512.png"),
     email: site.email,

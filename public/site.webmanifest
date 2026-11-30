@@ -1,7 +1,7 @@
 {
   "name": "wired-in",
   "short_name": "wired-in",
-  "description": "wired-in builds applications and open-source tools, including cleanup and yap for Windows.",
+  "description": "a collective that makes good shit.",
   "start_url": "/",
   "scope": "/",
   "display": "browser",

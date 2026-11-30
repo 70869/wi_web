@@ -1,8 +1,7 @@
 export const site = {
   name: "wired-in",
   url: "https://wiredin.dev",
-  description:
-    "wired-in builds apps and open-source tools, like cleanup and yap for Windows. It all started with a tap: lovetaps, a Counter-Strike community, in 2017.",
+  description: "a collective that makes good shit.",
   email: "contact@wiredin.dev",
   github: "https://github.com/wiredincorp",
   discord: "https://discord.gg/y6kb6a9CcG",

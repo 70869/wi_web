@@ -263,55 +263,28 @@ function printField({ src, t, dots = C.signal, ramp = [640, 1100], hole = 105 })
   ];
 }
 
-function siteCard() {
-  const src = [900, 315];
-  return {
-    name: "OG / wired-in",
-    w: 1200,
-    h: 630,
-    out: ["public/og/wired-in.png"],
-    nodes: [
-      ...printField({ src, t: 4.2 }),
-      ...markAt(src[0], src[1], 160, C.inkText, C.signal),
-      ...pill("URL", 64, 60, "wiredin.dev"),
-      text("Wordmark", 58, 150, "wired-in", 120, { tracking: -0.06, color: C.inkText }),
-      text("Line 1", 64, 330, "Applications and open-source", 40, {
-        weight: 600,
-        color: C.inkText,
-      }),
-      text("Line 2", 64, 380, "tools for everyday problems.", 40, {
-        weight: 600,
-        color: C.invMuted,
-      }),
-      label("Lineage", 64, 542, "Est. 2017 — From lovetaps", C.invMuted),
-    ],
-  };
-}
-
-function pageCard(slug, title, sub, t) {
-  const src = [900, 315];
-  const titleTop = 158;
-  const subTop = titleTop + title.length * 96 + 22;
+/**
+ * Link-preview card: the mark alone in the middle of the dot field, and at most one small tag.
+ * The embed around it already carries the title and description, so the image repeats neither.
+ */
+function embedCard(slug, tag, t) {
+  const w = 1200;
+  const h = 630;
+  const src = [w / 2, h / 2];
+  const size = 20;
+  const padX = 18;
+  const tagW = r1(tag.length * size * 0.74 - size * 0.14 + 2 * padX);
   return {
     name: `OG / ${slug}`,
-    w: 1200,
-    h: 630,
+    w,
+    h,
     out: [`public/og/${slug}.png`],
     nodes: [
-      ...printField({ src, t }),
-      ...markAt(src[0], src[1], 160, C.inkText, C.signal),
-      ...markAt(92, 84, 56, C.inkText, C.signal, "Lockup mark"),
-      text("Wordmark", 132, 58, "wired-in", 42, { tracking: -0.06, color: C.inkText }),
-      ...title.map((line, i) =>
-        text(`Title ${i + 1}`, 60, titleTop + i * 96, line, 96, {
-          tracking: -0.055,
-          color: C.inkText,
-        }),
-      ),
-      ...sub.map((line, i) =>
-        text(`Sub ${i + 1}`, 64, subTop + i * 42, line, 32, { weight: 600, color: C.invMuted }),
-      ),
-      ...pill("URL", 64, 526, slug === "legal" ? "wiredin.dev" : `wiredin.dev/${slug}`),
+      ...field({ w, h, dark: true, src, t, accent: C.signal, panel: 0, hole: 98 }),
+      ...bareMark(src[0], src[1], 196, true),
+      // The tag sits on its own solid chip, never straight on the dots.
+      rect("Tag backing", 48, h - 48 - 44, tagW, 44, C.ink, { r: 8 }),
+      label("Tag", 48 + padX, h - 48 - 44 + 10, tag, C.invMuted, size),
     ],
   };
 }
@@ -338,7 +311,7 @@ function yapCard() {
       text("Name", 56, 118, "yap", 168, { tracking: -0.055, color: C.inkText }),
       text("Line 1", 64, 340, "Your microphone.", 48, { tracking: -0.04, color: C.inkText }),
       text("Line 2", 64, 396, "Your chain.", 48, { tracking: -0.04, color: C.invMuted }),
-      label("Facts", 64, 542, "Windows 11 — Effects & VST3", C.invMuted),
+      label("Facts", 64, 542, "Windows 11 / Effects & VST3", C.invMuted),
     ],
   };
 }
@@ -366,7 +339,7 @@ function cleanupCard() {
       text("Line 1", 64, 318, "See what will change before", 36, { weight: 600, color: C.inkText }),
       text("Line 2", 64, 362, "you remove an app", 36, { weight: 600, color: C.inkText }),
       text("Line 3", 64, 406, "or move files.", 36, { weight: 600, color: C.invMuted }),
-      label("Facts", 64, 542, "Windows 11 — Open source — MIT", C.invMuted),
+      label("Facts", 64, 542, "Windows 11 / Open source / MIT", C.invMuted),
     ],
   };
 }
@@ -392,15 +365,8 @@ function githubCard() {
       ...bareMark(src[0], src[1], 210, true),
       ...pill("URL", 72, 66, "github.com/wiredincorp"),
       text("Wordmark", 66, 172, "wired-in", 112, { tracking: -0.06, color: C.inkText }),
-      text("Line 1", 72, 340, "Applications and open-source", 40, {
-        weight: 600,
-        color: C.inkText,
-      }),
-      text("Line 2", 72, 390, "tools for everyday problems.", 40, {
-        weight: 600,
-        color: C.invMuted,
-      }),
-      label("Lineage", 72, 538, "wiredin.dev — Since 2017", C.invMuted),
+      text("Line 1", 72, 340, "for the scene.", 40, { weight: 600, color: C.inkText }),
+      label("Lineage", 72, 538, "wiredin.dev / Since 2017", C.invMuted),
     ],
   };
 }
@@ -629,26 +595,11 @@ function brandDos() {
 
 export function designs() {
   return [
-    siteCard(),
-    pageCard(
-      "community",
-      ["Community"],
-      ["From lovetaps and movement", "servers to cleanup, yap", "and open source."],
-      3.6,
-    ),
-    pageCard(
-      "careers",
-      ["Build", "with us"],
-      ["Collaboration, applications", "and open-source software."],
-      4.8,
-    ),
-    pageCard(
-      "support",
-      ["Support"],
-      ["Help with cleanup for Windows,", "wired-in projects and", "community servers."],
-      5.4,
-    ),
-    pageCard("legal", ["Legal"], ["Privacy, website terms,", "cookies and copyright."], 2.9),
+    embedCard("wired-in", "Est. 2017", 4.2),
+    embedCard("community", "Community", 3.6),
+    embedCard("careers", "Careers", 4.8),
+    embedCard("support", "Support", 5.4),
+    embedCard("legal", "Legal", 2.9),
     yapCard(),
     cleanupCard(),
     githubCard(),

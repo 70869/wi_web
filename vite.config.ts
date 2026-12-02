@@ -3,12 +3,21 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { avatarResponse } from "./api/avatar";
+import { discordPresenceResponse } from "./api/discord-presence";
 
-/** Serves api/avatar.ts in dev, the way Vercel serves it in production. */
+/** Serves the Discord API routes in dev, the way Vercel serves them in production. */
 function devApi(token: string | undefined): Plugin {
   return {
-    name: "dev-api-avatar",
+    name: "dev-api-discord",
     configureServer(server) {
+      server.middlewares.use("/api/discord-presence", async (_req, res) => {
+        const response = await discordPresenceResponse(token);
+        res.statusCode = response.status;
+        response.headers.forEach((value, key) => {
+          res.setHeader(key, value);
+        });
+        res.end(await response.text());
+      });
       server.middlewares.use("/api/avatar", async (req, res) => {
         const response = await avatarResponse(
           new URL(req.originalUrl ?? "/", "http://localhost"),

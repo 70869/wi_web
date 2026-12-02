@@ -10,8 +10,9 @@ import { getTheme, subscribeTheme, type Theme } from "@/lib/theme";
 
 /** Density ramp, light to heavy. Index 0 is blank. */
 const RAMP = " .·-:=+()*#";
-const CHARSET = "abcdefghijklmnopqrstuvwxyz0123456789_";
-const GLYPHS = RAMP + CHARSET;
+const CHARSET = "abcdefghijklmnopqrstuvwxyz0123456789_@";
+const GLYPHS = [...(RAMP + CHARSET)];
+const MESSAGE_SECONDS = 7;
 const WORDS = [
   "wired-in",
   "for the scene",
@@ -28,15 +29,12 @@ const WORDS = [
   "surf",
   "kz",
 ];
-const WORD_LEN = Math.max(...WORDS.map((word) => word.length));
-
 /** Words as a tiny texture: one row per word, R = glyph index + 1 per letter, 0 past the end. */
-function wordTable() {
-  const data = new Uint8Array(WORD_LEN * WORDS.length * 4);
-  WORDS.forEach((word, row) => {
+function wordTable(words: readonly string[], width: number, glyphs: readonly string[]) {
+  const data = new Uint8Array(width * words.length * 4);
+  words.forEach((word, row) => {
     [...word].forEach((ch, col) => {
-      const glyph = GLYPHS.indexOf(ch);
-      data[(row * WORD_LEN + col) * 4] = (glyph < 0 ? 0 : glyph) + 1;
+      data[(row * width + col) * 4] = Math.max(0, glyphs.indexOf(ch)) + 1;
     });
   });
   return data;
@@ -62,6 +60,7 @@ precision mediump float;
 const CELL_FRAG = `${PRECISION}
 uniform vec2 uRes; uniform float uTime; uniform vec2 uPointer; uniform float uLevel;
 uniform vec2 uCell; uniform sampler2D uWords; uniform float uWordCount; uniform float uWordLen;
+uniform float uCustomWord; uniform float uCustomPhase; uniform vec2 uWordStart;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
   return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),u.x), mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),u.x), u.y); }
@@ -94,6 +93,13 @@ void main(){
   float shown=step(hash(sid+epoch*1.73),0.02);
   float word=floor(hash(sid*1.31+epoch*0.7)*uWordCount);
   float k=cell.x-slot*18.0-2.0;
+  if(uCustomWord>0.5){
+    // Each message types into the same cells on a regular cadence.
+    shown=1.0-step(0.5,abs(cell.y-uWordStart.y));
+    word=0.0;
+    k=cell.x-uWordStart.x;
+    life=uCustomPhase;
+  }
   float raw=floor(texture2D(uWords, vec2((k+0.5)/uWordLen,(word+0.5)/uWordCount)).r*255.0+0.5);
   float inWord=shown*step(0.0,k)*step(k,uWordLen-1.0)*step(0.5,raw);
   float typed=step(k*0.012,life-0.02)*(1.0-step(0.86+k*0.004,life));
@@ -175,21 +181,22 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
 }
 
 /** One row of glyphs, white on transparent, one cell each. */
-function drawAtlas(width: number, height: number) {
+function drawAtlas(width: number, height: number, glyphs: readonly string[]) {
   const atlas = document.createElement("canvas");
-  atlas.width = width * GLYPHS.length;
+  atlas.width = width * glyphs.length;
   atlas.height = height;
   const ctx = atlas.getContext("2d");
   if (!ctx) return atlas;
   ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `500 ${Math.round(height * 0.78)}px "JetBrains Mono Variable", ui-monospace, monospace`;
-  for (let i = 1; i < GLYPHS.length; i++) {
+  const fontHeight = Math.min(height, width / 0.62);
+  ctx.font = `500 ${Math.round(fontHeight * 0.78)}px "JetBrains Mono Variable", ui-monospace, monospace`;
+  for (let i = 1; i < glyphs.length; i++) {
     if (i === RAMP.length) {
-      ctx.font = `600 ${Math.round(height * 0.72)}px "JetBrains Mono Variable", ui-monospace, monospace`;
+      ctx.font = `600 ${Math.round(fontHeight * 0.72)}px "JetBrains Mono Variable", ui-monospace, monospace`;
     }
-    ctx.fillText(GLYPHS[i], (i + 0.5) * width, height * 0.54);
+    ctx.fillText(glyphs[i], (i + 0.5) * width, height * 0.54, width);
   }
   return atlas;
 }
@@ -248,11 +255,20 @@ type Props = {
   fade?: FadeName;
   /** Character cell height in CSS pixels; width follows a monospace ratio. */
   cell?: number;
+  /** Cycles through these messages. Pass an empty list to draw only the background. */
+  messages?: readonly string[];
   className?: string;
   style?: CSSProperties;
 };
 
-export function AsciiField({ surface = "base", cell = 16, fade, className = "", style }: Props) {
+export function AsciiField({
+  surface = "base",
+  cell = 16,
+  fade,
+  messages,
+  className = "",
+  style,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   /** Bumped when the browser hands back a lost WebGL context, to rebuild everything on it. */
@@ -278,7 +294,7 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
       else clearTimeout(idle);
       teardown?.();
     };
-  }, [cell, surface, fade, generation]);
+  }, [cell, surface, fade, messages, generation]);
 
   function setup(canvas: HTMLCanvasElement): (() => void) | undefined {
     const gl = canvas.getContext("webgl", {
@@ -320,7 +336,14 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-    // Unit 1: the easter-egg words (exact lookups, so nearest filtering).
+    // Unit 1: the phrases (exact lookups, so nearest filtering).
+    const customWords = messages?.length ? messages : undefined;
+    const phrases = messages === undefined ? WORDS : [messages[0] ?? ""];
+    const wordLength = (customWords ?? WORDS).reduce(
+      (length, word) => Math.max(length, [...word].length),
+      1,
+    );
+    let glyphs = customWords ? [...new Set([...GLYPHS, ...customWords[0]])] : GLYPHS;
     const words = gl.createTexture();
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, words);
@@ -332,12 +355,12 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
       gl.TEXTURE_2D,
       0,
       gl.RGBA,
-      WORD_LEN,
-      WORDS.length,
+      wordLength,
+      phrases.length,
       0,
       gl.RGBA,
       gl.UNSIGNED_BYTE,
-      wordTable(),
+      wordTable(phrases, wordLength, glyphs),
     );
 
     // Unit 0: the glyph atlas.
@@ -359,7 +382,7 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     const framebuffer = gl.createFramebuffer();
     gl.activeTexture(gl.TEXTURE0);
-    const grid = { cols: 0, rows: 0 };
+    const grid = { cols: 0, rows: 0, cellW: 0, cellH: 0 };
 
     const cu = (name: string) => gl.getUniformLocation(cellProgram, name);
     const du = (name: string) => gl.getUniformLocation(drawProgram, name);
@@ -368,6 +391,8 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
     const uTime = cu("uTime");
     const uPointer = cu("uPointer");
     const uLevel = cu("uLevel");
+    const uWordStart = cu("uWordStart");
+    const uCustomPhase = cu("uCustomPhase");
     const dCell = du("uCell");
     const dRes = du("uRes");
     const uMaskAt = du("uMaskAt");
@@ -394,13 +419,14 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
     gl.useProgram(cellProgram);
     gl.uniform1i(cu("uWords"), 1);
-    gl.uniform1f(cu("uWordCount"), WORDS.length);
-    gl.uniform1f(cu("uWordLen"), WORD_LEN);
+    gl.uniform1f(cu("uWordCount"), phrases.length);
+    gl.uniform1f(cu("uWordLen"), wordLength);
+    gl.uniform1f(cu("uCustomWord"), customWords ? 1 : 0);
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
     gl.useProgram(drawProgram);
     gl.uniform1i(du("uAtlas"), 0);
     gl.uniform1i(du("uCells"), 2);
-    gl.uniform1f(du("uCount"), GLYPHS.length);
+    const uGlyphCount = du("uCount");
     gl.uniform1f(du("uRampCount"), RAMP.length);
     gl.uniform3fv(du("uAccent"), ACCENT);
     gl.uniform3fv(du("uAccentDeep"), ACCENT_DEEP);
@@ -421,6 +447,8 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
     let kick = 0;
     let level = 0;
     let time = 12;
+    let messageTime = MESSAGE_SECONDS * 0.5;
+    let messageIndex = 0;
     let last = 0;
     let raf = 0;
     let visible = false;
@@ -437,21 +465,46 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
       gl.uniform1f(uTime, t);
       gl.uniform2f(uPointer, pointer.x, pointer.y);
       gl.uniform1f(uLevel, level);
+      if (customWords) {
+        const phase = messageTime / MESSAGE_SECONDS;
+        const index = Math.floor(phase);
+        gl.uniform1f(uCustomPhase, phase - index);
+        if (index !== messageIndex) {
+          messageIndex = index;
+          const word = customWords[index];
+          glyphs = [...new Set([...GLYPHS, ...word])];
+          gl.activeTexture(gl.TEXTURE1);
+          gl.texSubImage2D(
+            gl.TEXTURE_2D,
+            0,
+            0,
+            0,
+            wordLength,
+            1,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            wordTable([word], wordLength, glyphs),
+          );
+          gl.activeTexture(gl.TEXTURE0);
+          uploadAtlas(grid.cellW, grid.cellH);
+        }
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // Pass 2: glyphs, per pixel.
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);
       // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
       gl.useProgram(drawProgram);
+      gl.uniform1f(uGlyphCount, glyphs.length);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
     const uploadAtlas = (w: number, h: number) => {
-      const key = `${w}x${h}`;
+      const key = `${w}x${h}:${glyphs.join("")}`;
       if (key === atlasKey) return;
       atlasKey = key;
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawAtlas(w, h));
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawAtlas(w, h, glyphs));
     };
 
     const resize = () => {
@@ -463,7 +516,12 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
         canvas.height = h;
       }
       const cellH = Math.round(cell * dpr);
-      const cellW = Math.round(cell * 0.62 * dpr);
+      const baseWidth = Math.round(cell * 0.62 * dpr);
+      const cellW = customWords
+        ? Math.max(1, Math.min(baseWidth, Math.floor(w / (wordLength + 2))))
+        : baseWidth;
+      grid.cellW = cellW;
+      grid.cellH = cellH;
       uploadAtlas(cellW, cellH);
       const cols = Math.ceil(w / cellW);
       const rows = Math.ceil(h / cellH);
@@ -482,6 +540,14 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
       gl.useProgram(cellProgram);
       gl.uniform2f(cRes, w, h);
       gl.uniform2f(cCell, cellW, cellH);
+      if (customWords) {
+        const wide = wideQuery.matches;
+        const anchor = fade ? FADES[fade][wide ? "wide" : "phone"].at[0] : 0.5;
+        const left = Math.round((w * anchor) / cellW - wordLength / 2);
+        const lastStart = Math.floor(w / cellW) - wordLength - 1;
+        const row = Math.floor((h * (wide ? 0.73 : 0.78)) / cellH);
+        gl.uniform2f(uWordStart, Math.max(0, Math.min(left, lastStart)), row);
+      }
       // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
       gl.useProgram(drawProgram);
       gl.uniform2f(dCell, cellW, cellH);
@@ -497,6 +563,7 @@ export function AsciiField({ surface = "base", cell = 16, fade, className = "", 
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 1 / 60;
       last = now;
       time = (time + dt) % 900;
+      if (customWords) messageTime = (messageTime + dt) % (MESSAGE_SECONDS * customWords.length);
       const ease = 1 - Math.exp(-dt * 2.2);
       pointer.x += (target.x - pointer.x) * ease;
       pointer.y += (target.y - pointer.y) * ease;

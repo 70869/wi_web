@@ -72,6 +72,11 @@ Vercel builds with `vercel.json`: `framework: null`, `bun install --frozen-lockf
 the old Next.js preset in its dashboard settings, `vercel.json` overrides it. Hashed build output
 lives in `/static/` and is cached as immutable.
 
+The contact animation's online usernames use `DISCORD_BOT_TOKEN` on the server. Add
+that bot to the community Discord and enable **Presence Intent** on its Bot page
+in the Discord Developer Portal. The website caches the online usernames of
+human members for up to 10 minutes.
+
 ## Themes
 
 Light and dark, defaulting to the system setting. The choice is saved in

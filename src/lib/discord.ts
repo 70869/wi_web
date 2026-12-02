@@ -46,6 +46,27 @@ export function useDiscordStatus() {
   return status;
 }
 
+export function useDiscordOnlineUsernames() {
+  const [usernames, setUsernames] = useState<string[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/discord-presence", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted && Array.isArray(data?.usernames)) {
+          setUsernames(
+            data.usernames.filter(
+              (name: unknown): name is string => typeof name === "string" && !!name,
+            ),
+          );
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  return usernames;
+}
+
 const plural = (n: number, word: string) =>
   `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 

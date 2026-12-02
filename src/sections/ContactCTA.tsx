@@ -1,9 +1,14 @@
+import { useMemo } from "react";
 import { AsciiField } from "@/components/AsciiField";
 import { buttonClass, DiscordIcon, Label, Quoted } from "@/components/ui";
+import { useDiscordOnlineUsernames } from "@/lib/discord";
 import { external, site } from "@/lib/site";
 
 /** Inverse CTA with the shader's opposite variant. The mask keeps the wires clear of the copy. */
 export function ContactCTA() {
+  const usernames = useDiscordOnlineUsernames();
+  const messages = useMemo(() => usernames.map((name) => `@${name}`), [usernames]);
+
   return (
     <section
       id="contact"
@@ -12,10 +17,14 @@ export function ContactCTA() {
     >
       <AsciiField
         surface="inverse"
-        cell={16}
+        cell={14}
         fade="cta"
+        messages={messages}
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
+      {usernames.length > 0 && (
+        <p className="sr-only">Online Discord members: {usernames.join(", ")}</p>
+      )}
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1280px] items-center justify-between px-4 pt-20 md:px-8 md:pt-28">
         <Label className="text-inv-muted">05 / Say hello</Label>

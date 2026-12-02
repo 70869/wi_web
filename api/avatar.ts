@@ -1,4 +1,4 @@
-import { members } from "../src/lib/members";
+import { members } from "../src/lib/members.js";
 
 /*
  * GET /api/avatar?id=<discord user id> → 302 to that member's current Discord avatar.

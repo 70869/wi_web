@@ -9,7 +9,7 @@ type GuildSnapshot = {
 };
 
 type GatewayMessage =
-  | { op: 0; t: string; s: number; d: GuildSnapshot }
+  | { op: 0; t: string; s: number; d: unknown }
   | { op: 10; d: { heartbeat_interval: number } }
   | { op: 1 | 7 | 9 | 11 };
 
@@ -45,7 +45,10 @@ async function readPresence(token: string): Promise<string[] | null> {
   const invite = await fetch(`https://discord.com/api/v10/invites/${site.discordInvite}`, {
     signal: AbortSignal.timeout(3000),
   });
-  if (!invite.ok) return null;
+  if (!invite.ok) {
+    console.warn("Discord invite lookup failed", invite.status, invite.headers.get("content-type"));
+    return null;
+  }
   const { guild } = (await invite.json()) as { guild?: { id: string } };
   if (!guild?.id) return null;
 
@@ -55,7 +58,10 @@ async function readPresence(token: string): Promise<string[] | null> {
     let sequence: number | null = null;
     let heartbeat: ReturnType<typeof setTimeout> | undefined;
     let finished = false;
-    const timeout = setTimeout(() => finish(null), 7000);
+    const timeout = setTimeout(() => {
+      console.warn("Discord Gateway snapshot timed out");
+      finish(null);
+    }, 7000);
     const finish = (usernames: string[] | null) => {
       if (finished) return;
       finished = true;
@@ -65,8 +71,13 @@ async function readPresence(token: string): Promise<string[] | null> {
       if (gateway.readyState < WebSocket.CLOSING) gateway.close();
     };
 
-    gateway.addEventListener("error", () => finish(null), { once: true });
-    gateway.addEventListener("close", () => finish(null), { once: true });
+    gateway.addEventListener("error", () => {
+      if (!finished) console.warn("Discord Gateway connection failed");
+    }, { once: true });
+    gateway.addEventListener("close", ({ code }) => {
+      if (!finished) console.warn("Discord Gateway closed before sending guild presence", code);
+      finish(null);
+    }, { once: true });
     gateway.addEventListener("message", ({ data }) => {
       try {
         const message = JSON.parse(data) as GatewayMessage;
@@ -88,12 +99,24 @@ async function readPresence(token: string): Promise<string[] | null> {
             });
             break;
           }
-          case 0:
+          case 0: {
             sequence = message.s;
-            if (message.t === "GUILD_CREATE" && message.d.id === guild.id) {
-              finish(onlineUsernames(message.d));
+            if (message.t === "READY") {
+              const { guilds } = message.d as { guilds?: { id: string }[] };
+              if (guilds && !guilds.some(({ id }) => id === guild.id)) {
+                console.warn("Discord bot is not in the community server");
+                finish(null);
+              }
+            }
+            if (message.t === "GUILD_CREATE") {
+              const data = message.d as GuildSnapshot;
+              if (data.id !== guild.id) break;
+              const usernames = onlineUsernames(data);
+              if (usernames === null) console.warn("Discord sent an incomplete presence snapshot");
+              finish(usernames);
             }
             break;
+          }
           case 1:
             send(1, sequence);
             break;
@@ -115,7 +138,10 @@ export async function discordPresenceResponse(token: string | undefined): Promis
   // One Gateway session per refresh per instance, shared across concurrent requests.
   if (!snapshot || Date.now() >= refreshAt) {
     refreshAt = Date.now() + CACHE_SECONDS * 1000;
-    snapshot = readPresence(token).catch(() => null);
+    snapshot = readPresence(token).catch(() => {
+      console.warn("Discord presence lookup failed before receiving data");
+      return null;
+    });
   }
   const usernames = await snapshot;
   if (usernames === null) return new Response(null, { status: 503 });

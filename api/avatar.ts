@@ -18,7 +18,10 @@ export async function avatarResponse(url: URL, token: string | undefined): Promi
   const user = await fetch(`https://discord.com/api/v10/users/${id}`, {
     headers: { Authorization: `Bot ${token}` },
   });
-  if (!user.ok) return new Response("Discord lookup failed", { status: 502 });
+  if (!user.ok) {
+    console.warn("Discord avatar lookup failed", user.status, user.headers.get("content-type"));
+    return new Response("Discord lookup failed", { status: 502 });
+  }
   const { avatar } = (await user.json()) as { avatar: string | null };
   const location = avatar
     ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.webp?size=512`

@@ -1,10 +1,8 @@
 import {
   type Bone,
-  Color,
   DirectionalLight,
   Group,
   HemisphereLight,
-  type Material,
   type Mesh,
   PerspectiveCamera,
   Plane,
@@ -12,13 +10,24 @@ import {
   Raycaster,
   Scene,
   SRGBColorSpace,
-  type Texture,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import {
+  aimSegment,
+  damp,
+  disposeObject,
+  disposeScene,
+  loopWhileVisible,
+  rotateWorldAxis,
+  rotateWorldVec,
+  smoothstep,
+  spring,
+} from "@/lib/rig";
+import { subscribeTheme } from "@/lib/theme";
 
 /**
  * The agent who peeks in from the right edge of the story headline.
@@ -45,9 +54,10 @@ const CAM_DIST = 1.6;
 
 /**
  * He stands past the right edge of the frame and leans out from the feet, like peeking round
- * a corner: `peek` drives both how far he leans (`TILT`) and a slight step in (`STAND`).
+ * a corner: `peek` drives both how far he leans (`TILT`) and a slight step in (`STAND_OFFSET`).
+ * Anchored past the frustum's right edge so his placement never clips or drifts with box aspect.
  */
-const STAND = { hidden: 0.9, shown: 0.74 };
+const STAND_OFFSET = { hidden: 0.57, shown: 0.41 };
 const TILT = { hidden: -0.04, shown: 0.46 };
 /** Body turned toward the headline on the left. */
 const BODY_YAW = -0.42;
@@ -140,69 +150,8 @@ type Rig = {
   rest: Map<Bone, Quaternion>;
 };
 
-/** Critically-ish damped 3D spring around zero; `value` is a rotation vector or an offset. */
-function spring(k: number, c: number, max: number) {
-  const value = new Vector3();
-  const vel = new Vector3();
-  return {
-    value,
-    kick: (v: Vector3) => vel.add(v),
-    step(dt: number) {
-      const n = Math.max(1, Math.ceil(dt * 240));
-      const h = dt / n;
-      for (let i = 0; i < n; i++) {
-        vel.addScaledVector(value, -k * h).multiplyScalar(1 - Math.min(1, c * h));
-        value.addScaledVector(vel, h);
-      }
-      if (value.length() > max) value.setLength(max);
-    },
-  };
-}
-
-const smoothstep = (a: number, b: number, v: number) => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const damp = (from: number, to: number, rate: number, dt: number) =>
-  from + (to - from) * (1 - Math.exp(-rate * dt));
-
-const _qParent = new Quaternion();
-const _axis = new Vector3();
 const _qDelta = new Quaternion();
 const _qTmp = new Quaternion();
-
-/** Rotate a bone by `delta`, expressed in world space: local' = P⁻¹ · delta · P · local. */
-function rotateWorld(bone: Bone, delta: Quaternion) {
-  if (bone.parent) bone.parent.getWorldQuaternion(_qParent);
-  else _qParent.identity();
-  _qTmp.copy(_qParent).invert().multiply(delta).multiply(_qParent);
-  bone.quaternion.premultiply(_qTmp);
-  bone.updateMatrixWorld(true);
-}
-function rotateWorldAxis(bone: Bone, axis: Vector3, angle: number) {
-  if (angle === 0) return;
-  rotateWorld(bone, _qDelta.setFromAxisAngle(axis, angle));
-}
-/** Apply a share of a world rotation vector (axis × angle). */
-function rotateWorldVec(bone: Bone, rot: Vector3, share: number) {
-  const angle = rot.length();
-  if (angle < 1e-5) return;
-  rotateWorldAxis(bone, _axis.copy(rot).divideScalar(angle), angle * share);
-}
-
-const _a = new Vector3();
-const _b = new Vector3();
-const _want = new Vector3();
-const _qAim = new Quaternion();
-/** Turn `bone` so the segment to `child` points along `dir` (world), by `amount` of the way. */
-function aimSegment(bone: Bone, child: Bone, dir: Vector3, amount: number) {
-  bone.getWorldPosition(_a);
-  child.getWorldPosition(_b);
-  const cur = _b.sub(_a).normalize();
-  _qAim.setFromUnitVectors(cur, _want.copy(dir));
-  _qAim.slerp(_qDelta.identity(), 1 - amount);
-  rotateWorld(bone, _qAim);
-}
 
 export function mountPeekScene({
   box,
@@ -215,7 +164,13 @@ export function mountPeekScene({
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let disposed = false;
 
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
+  const renderer = new WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true,
+    stencil: false,
+    powerPreference: "low-power",
+  });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = SRGBColorSpace;
 
@@ -225,11 +180,10 @@ export function mountPeekScene({
   camera.lookAt(0, camY - 0.04, 0);
 
   // Key light from the headline's side, a soft fill, and an accent rim from behind the edge.
-  const accent = getComputedStyle(box).getPropertyValue("--inv-accent").trim() || "#00ff88";
   scene.add(new HemisphereLight(0xffffff, 0x3a3a36, 1.5));
   const key = new DirectionalLight(0xffffff, 2.4);
   key.position.set(-2, 2.6, 2.4);
-  const rim = new DirectionalLight(new Color(accent), 4);
+  const rim = new DirectionalLight(0x00ff88, 4);
   rim.position.set(2.2, 2, -1.6);
   scene.add(key, rim);
 
@@ -239,10 +193,21 @@ export function mountPeekScene({
 
   let rig: Rig | null = null;
 
+  const syncPalette = () => {
+    const accent = getComputedStyle(box).getPropertyValue("--accent-ink").trim() || "#00ff88";
+    rim.color.set(accent);
+    if (rig) renderer.render(scene, camera);
+  };
+  syncPalette();
+  const stopPalette = subscribeTheme(syncPalette);
+
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
     MODEL_URL,
     (gltf) => {
-      if (disposed) return;
+      if (disposed) {
+        disposeObject(gltf.scene);
+        return;
+      }
       const model = gltf.scene;
       model.scale.setScalar(HEIGHT / MODEL_HEIGHT);
       root.add(model);
@@ -310,8 +275,10 @@ export function mountPeekScene({
 
   // ----- input -----
 
+  let visible = false;
   const pointer = { x: 0, y: 0, at: -Infinity };
   const onMove = (e: PointerEvent) => {
+    if (!visible && !grab) return;
     pointer.x = e.clientX;
     pointer.y = e.clientY;
     pointer.at = performance.now();
@@ -322,7 +289,7 @@ export function mountPeekScene({
   let suppressClick = false;
   const onDown = (e: PointerEvent) => {
     // Touch drags scroll the page; a tap is still a punch (via click).
-    if (reduced || e.button !== 0 || e.pointerType === "touch") return;
+    if (!visible || reduced || e.button !== 0 || e.pointerType === "touch") return;
     const hit = hitTest(e.clientX, e.clientY);
     if (!hit) return;
     // Stops the text underneath from starting a selection.
@@ -341,7 +308,7 @@ export function mountPeekScene({
       suppressClick = false;
       return;
     }
-    if (reduced) return;
+    if (!visible || reduced) return;
     const hit = hitTest(e.clientX, e.clientY);
     if (hit) punch(hit.part, hit.dx, hit.dy);
   };
@@ -356,9 +323,8 @@ export function mountPeekScene({
    * Which part the point lands on (screen-space circles), plus where on it: dx/dy in -1..1
    * from the part's centre, +x to screen right, +y up.
    */
-  function hitTest(x: number, y: number) {
+  function hitTest(x: number, y: number, rect = canvas.getBoundingClientRect()) {
     if (!rig || peek < 0.4) return null;
-    const rect = canvas.getBoundingClientRect();
     const bones = { head: rig.head, chest: rig.spine[3], gut: rig.spine[1], groin: rig.pelvis };
     let best: { part: Part; dx: number; dy: number; d: number } | null = null;
     for (const part of Object.keys(ZONES) as Part[]) {
@@ -492,10 +458,10 @@ export function mountPeekScene({
 
     // How far he's out: in view while the headline sits in the middle band of the viewport.
     const headline = gaze();
+    const headlineRect = headline?.getBoundingClientRect() ?? null;
     let want = 0;
-    if (headline) {
-      const r = headline.getBoundingClientRect();
-      const t = (r.top + r.height * 0.4) / innerHeight;
+    if (headlineRect) {
+      const t = (headlineRect.top + headlineRect.height * 0.4) / innerHeight;
       want = smoothstep(-0.1, 0.15, t) * (1 - smoothstep(0.7, 0.95, t));
     }
     // Groin shot: 0 → 1 as he hunches over, held while he winces, then back to 0.
@@ -543,8 +509,11 @@ export function mountPeekScene({
     for (const [b, q] of rig.rest) b.quaternion.copy(q);
     const roll = TILT.hidden + (TILT.shown - TILT.hidden) * peek;
     root.rotation.z = roll;
+    const edgeX = CAM_DIST * Math.tan((FOV * Math.PI) / 360) * camera.aspect;
+    const standHidden = edgeX + STAND_OFFSET.hidden;
+    const standShown = edgeX + STAND_OFFSET.shown;
     root.position.set(
-      STAND.hidden + (STAND.shown - STAND.hidden) * peek + shove.value.x + pull.x * yank.move,
+      standHidden + (standShown - standHidden) * peek + shove.value.x + pull.x * yank.move,
       shove.value.y + pull.y * yank.move,
       shove.value.z,
     );
@@ -572,7 +541,8 @@ export function mountPeekScene({
     }
 
     // Hovering him counts as attention too, so he keeps eye contact while you hover.
-    const over = !reduced && (!!grab || (pointer.at > 0 && hitTest(pointer.x, pointer.y) !== null));
+    const over =
+      !reduced && (!!grab || (pointer.at > 0 && hitTest(pointer.x, pointer.y, rect) !== null));
     const cursor = grab ? "grabbing" : over ? "grab" : "";
     if (cursor !== hovering) {
       hovering = cursor;
@@ -583,12 +553,11 @@ export function mountPeekScene({
     const pointerLive = (over || now - pointer.at < POINTER_IDLE_MS) && hurt < 0.5;
     let aimed = false;
     if (pointerLive) aimed = !!screenToWorld(pointer.x, pointer.y, rect, target);
-    if (!aimed && headline) {
-      const r = headline.getBoundingClientRect();
+    if (!aimed && headlineRect) {
       const scan = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 0.45);
       aimed = !!screenToWorld(
-        r.left + r.width * (0.12 + 0.4 * scan),
-        r.top + r.height * 0.42,
+        headlineRect.left + headlineRect.width * (0.12 + 0.4 * scan),
+        headlineRect.top + headlineRect.height * 0.42,
         rect,
         target,
       );
@@ -659,26 +628,17 @@ export function mountPeekScene({
 
   // ----- loop, only while the box is near the viewport -----
 
-  let raf = 0;
-  let last = 0;
-  let start = 0;
-  const frame = (t: number) => {
-    raf = requestAnimationFrame(frame);
-    if (!start) start = t;
-    const dt = last ? Math.min((t - last) / 1000, 0.1) : 0;
-    last = t;
-    pose((t - start) / 1000, dt);
-    renderer.render(scene, camera);
-  };
-  const io = new IntersectionObserver(
-    ([entry]) => {
-      cancelAnimationFrame(raf);
-      last = 0;
-      if (entry?.isIntersecting) raf = requestAnimationFrame(frame);
+  const stopLoop = loopWhileVisible(
+    box,
+    (t, dt) => {
+      pose(t, dt);
+      renderer.render(scene, camera);
     },
-    { rootMargin: "100px 0px" },
+    "100px 0px",
+    (next) => {
+      visible = next;
+    },
   );
-  io.observe(box);
 
   const resize = () => {
     const { width, height } = box.getBoundingClientRect();
@@ -694,8 +654,8 @@ export function mountPeekScene({
   return {
     dispose() {
       disposed = true;
-      cancelAnimationFrame(raf);
-      io.disconnect();
+      stopLoop();
+      stopPalette();
       ro.disconnect();
       removeEventListener("pointermove", onMove);
       removeEventListener("pointerdown", onDown);
@@ -703,17 +663,7 @@ export function mountPeekScene({
       removeEventListener("pointercancel", onUp);
       removeEventListener("click", onClick);
       cursorHost.style.cursor = "";
-      scene.traverse((o) => {
-        const mesh = o as Mesh;
-        if (!mesh.isMesh) return;
-        mesh.geometry.dispose();
-        const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as Material[];
-        for (const m of mats) {
-          for (const v of Object.values(m)) if ((v as Texture)?.isTexture) (v as Texture).dispose();
-          m.dispose();
-        }
-      });
-      renderer.dispose();
+      disposeScene(scene, renderer);
     },
   };
 }

@@ -1,33 +1,96 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type RefObject, useEffect, useRef, useState } from "react";
+import { useNearViewport } from "@/lib/media";
 import { getTheme, subscribeTheme, type Theme } from "@/lib/theme";
 
 /*
  * AsciiField: wired-in's backdrop, drawn in characters. A slow flowing field picks a glyph
- * per cell from a density ramp built on wi's own marks ( - ), the brightest cells turn
- * wi green, and the pointer warms the characters around it. Now and then a stretch of a row
- * types out an easter egg (movement tech, our apps, our roots) in green, holds, and lets go.
+ * per cell from a density ramp built on the mark's own pieces (the dot · and the wire - ~),
+ * the brightest cells turn wi green, and the pointer warms the characters around it. Now and
+ * then a stretch of a row types out an easter egg (movement tech, our apps, our roots) in
+ * green, holds, and lets go. Behind the mark it can hold back until the mark has drawn, then
+ * run out from its green dot like a signal, and keep a quiet patch of paper around it.
  */
 
-/** Density ramp, light to heavy. Index 0 is blank. */
-const RAMP = " .·-:=+()*#";
+/** Density ramp, light to heavy, by how much ink each glyph lays down. Index 0 is blank. */
+const RAMP = " .·:-~=+*";
 const CHARSET = "abcdefghijklmnopqrstuvwxyz0123456789_@";
 const GLYPHS = [...(RAMP + CHARSET)];
 const MESSAGE_SECONDS = 7;
+/** Most names on screen at once (the shader loops over this many slots). */
+const MAX_SLOTS = 6;
+/** The photo shows while its message is typed out: this stretch of the message's cycle. */
+const AVATAR_SHOWN: readonly [number, number] = [0.04, 0.84];
+/** How long the reveal front takes to cross the whole field. */
+const REVEAL_SECONDS = 1.7;
+/** Once revealed, the mark's dot sends a faint ring out this often, starting after a beat. */
+const PULSE_PERIOD = 7;
+const PULSE_DELAY = 1.2;
+/** Easter eggs: who we are, what we make, and the CS scene that raised us. 16 cells at most. */
 const WORDS = [
+  // us
   "wired-in",
   "for the scene",
-  "bhop",
-  "edgebug",
-  "128tick",
-  "jumpbug",
-  "longjump",
-  "flashboost",
   "lovetaps",
   "since 2017",
   "cleanup",
   "yap",
+  // movement
+  "bhop",
+  "edgebug",
+  "jumpbug",
+  "longjump",
+  "ladderjump",
+  "flashboost",
+  "runboost",
+  "pixelwalk",
+  "prestrafe",
+  "strafe sync",
+  "crouchjump",
+  "minibhop",
   "surf",
   "kz",
+  "hns",
+  "climb",
+  "128tick",
+  "64tick",
+  // the game
+  "dust2",
+  "mirage",
+  "inferno",
+  "nuke",
+  "overpass",
+  "ancient",
+  "anubis",
+  "train",
+  "cache",
+  "vertigo",
+  "awp",
+  "ak47",
+  "deagle",
+  "one tap",
+  "ace",
+  "clutch",
+  "eco round",
+  "force buy",
+  "rush b",
+  "jumpthrow",
+  "prefire",
+  "jiggle peek",
+  // the console
+  "sv_cheats 1",
+  "cl_showpos 1",
+  "+jump",
+  "mwheeldown",
+  "fps_max 0",
+  "noclip",
+  // the chat
+  "gg",
+  "glhf",
+  "nt",
+  "wp",
+  "ez",
+  "1v1 me",
+  "connect",
 ];
 /** Words as a tiny texture: one row per word, R = glyph index + 1 per letter, 0 past the end. */
 function wordTable(words: readonly string[], width: number, glyphs: readonly string[]) {
@@ -60,7 +123,8 @@ precision mediump float;
 const CELL_FRAG = `${PRECISION}
 uniform vec2 uRes; uniform float uTime; uniform vec2 uPointer; uniform float uLevel;
 uniform vec2 uCell; uniform sampler2D uWords; uniform float uWordCount; uniform float uWordLen;
-uniform float uCustomWord; uniform float uCustomPhase; uniform vec2 uWordStart;
+uniform float uCustomWord; uniform vec4 uSlots[${MAX_SLOTS}];
+uniform vec2 uPulseAt; uniform float uPulseAge;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
   return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),u.x), mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),u.x), u.y); }
@@ -73,37 +137,49 @@ void main(){
   float t=uTime;
 
   // Two drifting noise layers, folded together, with a long slow wave running through.
-  float f=fbm(c*1.9+vec2(t*0.13,-t*0.09));
-  f=0.6*f+0.4*fbm(c*3.2-vec2(t*0.08,t*0.11)+f*1.6);
-  float wave=0.5+0.5*sin(c.x*2.6+c.y*1.3-t*0.95+f*4.0);
+  float f=fbm(c*1.9+vec2(t*0.18,-t*0.12));
+  f=0.6*f+0.4*fbm(c*3.2-vec2(t*0.11,t*0.15)+f*1.6);
+  float wave=0.5+0.5*sin(c.x*2.6+c.y*1.3-t*1.25+f*4.0);
   float v=f*0.8+wave*0.28-0.16;
 
   vec2 dp=c-ptr;
   float near=exp(-dot(dp,dp)*6.0);
   v+=near*(0.3+uLevel*0.25);
+
+  // Signal: a faint ring runs out from the mark's green dot, thinning as it travels.
+  if(uPulseAge>=0.0){
+    float r=length(c-uPulseAt);
+    float x=(r-uPulseAge*0.42)/0.05;
+    v+=exp(-x*x)*0.2*exp(-r*0.9)*(1.0-smoothstep(3.0,6.0,uPulseAge));
+  }
   v=clamp(v,0.0,0.999);
 
   // Easter eggs: rows split into 18-cell slots; now and then a slot types out a word,
   // holds it, and lets it go. Each slot keeps its own clock so words come and go apart.
   float slot=floor(cell.x/18.0);
   vec2 sid=vec2(slot,cell.y);
-  float phase=t/9.0+hash(sid+3.1)*17.0;
+  float phase=t/6.0+hash(sid+3.1)*17.0;
   float epoch=floor(phase);
   float life=fract(phase);
-  float shown=step(hash(sid+epoch*1.73),0.02);
+  float shown=step(hash(sid+epoch*1.73),0.045);
   float word=floor(hash(sid*1.31+epoch*0.7)*uWordCount);
   float k=cell.x-slot*18.0-2.0;
   if(uCustomWord>0.5){
-    // Each message types into the same cells on a regular cadence.
-    shown=1.0-step(0.5,abs(cell.y-uWordStart.y));
-    word=0.0;
-    k=cell.x-uWordStart.x;
-    life=uCustomPhase;
+    // Names, each in a slot of its own: x = first cell, y = row, z = which name, w = life (-1 off).
+    shown=0.0;
+    for(int i=0;i<${MAX_SLOTS};i++){
+      vec4 s=uSlots[i];
+      if(s.w>=0.0 && abs(cell.y-s.y)<0.5 && cell.x>=s.x && cell.x<s.x+uWordLen){
+        shown=1.0; word=s.z; k=cell.x-s.x; life=s.w;
+      }
+    }
   }
   float raw=floor(texture2D(uWords, vec2((k+0.5)/uWordLen,(word+0.5)/uWordCount)).r*255.0+0.5);
   float inWord=shown*step(0.0,k)*step(k,uWordLen-1.0)*step(0.5,raw);
   float typed=step(k*0.012,life-0.02)*(1.0-step(0.86+k*0.004,life));
-  gl_FragColor=vec4(v, inWord*typed, raw/255.0, 1.0);
+
+  // g: 0.6 for an easter egg, 1 for a name (pass 2 keeps names legible through the fade).
+  gl_FragColor=vec4(v, inWord*typed*(uCustomWord>0.5 ? 1.0 : 0.6), raw/255.0, 1.0);
 }`;
 
 /** Pass 2, per pixel: read this pixel's cell and draw its glyph. */
@@ -126,27 +202,53 @@ float fade(vec2 frag){
 }
 uniform float uCount; uniform sampler2D uAtlas; uniform float uInk; uniform float uRampCount;
 uniform vec3 uPaper; uniform vec3 uInkCol; uniform vec3 uAccent; uniform vec3 uAccentDeep;
+uniform vec2 uClearAt; uniform vec2 uClearSize;
+uniform vec2 uRevealAt; uniform float uRevealR; uniform float uRevealBand; uniform float uFlicker;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+// Smooth elliptical Gaussian softening behind the mark so it floats in the field without
+// a rectangular cutout edge or abrupt halo.
+float clearing(vec2 px){
+  if(uClearSize.x<=0.0) return 1.0;
+  vec2 r=(px-uClearAt)/uClearSize;
+  return 1.0-0.88*exp(-dot(r,r)*0.55);
+}
 void main(){
   vec2 frag=gl_FragCoord.xy;
   vec2 cell=floor(frag/uCell);
   vec2 local=fract(frag/uCell);
+  vec2 center=(cell+0.5)*uCell;
   vec4 d=texture2D(uCells,(cell+0.5)/uGrid);
   float v=d.r;
-  float letter=step(0.5,d.g);
   float raw=floor(d.b*255.0+0.5);
-  float ramp=min(floor(v*uRampCount),uRampCount-1.0);
+  float quiet=clearing(center);
+  // No easter eggs over the mark.
+  float letter=step(0.5,d.g)*step(0.75,quiet);
+  // A fixed per-cell jitter before quantising breaks the density bands into grain, not contours.
+  float ramp=clamp(floor(v*uRampCount+(hash(cell)-0.5)*0.9),0.0,uRampCount-1.0);
 
-  float glyphIdx=mix(ramp, raw-1.0, letter);
+  // The reveal: a front runs out from uRevealAt. Behind it the field shows; on it, cells
+  // flicker through letters in green as if decoding; ahead of it, bare paper.
+  float edge=(uRevealR-length(center-uRevealAt))/uRevealBand;
+  float shown=step(0.0,edge);
+  float front=shown*(1.0-smoothstep(0.0,1.0,edge));
+  float decoding=step(0.35,front)*step(0.45,hash(cell*1.7+uFlicker));
+  float scramble=uRampCount+floor(hash(cell+uFlicker)*(uCount-uRampCount));
+
+  float glyphIdx=mix(mix(ramp, raw-1.0, letter), scramble, decoding);
   float g=texture2D(uAtlas, vec2((glyphIdx+local.x)/uCount, 1.0-local.y)).a;
 
   vec3 bg=mix(uPaper,uInkCol,uInk);
   vec3 ink=mix(uInkCol,uPaper,uInk);
   vec3 sig=mix(uAccentDeep,uAccent,uInk);
   float hot=smoothstep(0.6,0.88,v);
-  vec3 glyph=mix(mix(ink,sig,hot), sig, letter);
+  vec3 glyph=mix(mix(mix(ink,sig,hot), sig, letter), sig, front);
   // Kept quiet: a texture behind the page, not a feature competing with the copy.
   float alpha=mix(mix(0.13,0.17,uInk)+hot*0.32, 0.6, letter);
-  gl_FragColor=vec4(mix(bg,glyph,g*alpha*fade(frag)),1.0);
+  alpha=max(alpha*shown, front*0.4)*quiet;
+  // Names stay legible wherever they land: the fade shapes the texture, not the content.
+  float f=fade(frag);
+  f=mix(f, max(f,0.85), letter*step(0.8,d.g));
+  gl_FragColor=vec4(mix(bg,glyph,g*alpha*f),1.0);
 }`;
 export type Surface = "base" | "inverse";
 type RGB = [number, number, number];
@@ -225,12 +327,12 @@ const WIDE: [number, number][] = [
 /** Fades per placement, for phones and for 768px and up. */
 const FADES: Record<FadeName, { phone: Fade; wide: Fade }> = {
   hero: {
-    phone: { size: [0.78, 0.3], at: [0.5, 0.35], stops: SOFT },
-    wide: { size: [0.52, 0.4], at: [0.5, 0.41], stops: SOFT },
+    phone: { size: [0.74, 0.27], at: [0.5, 0.35], stops: SOFT },
+    wide: { size: [0.48, 0.35], at: [0.5, 0.41], stops: SOFT },
   },
   cta: {
-    phone: { size: [0.9, 0.32], at: [0.5, 0.12], stops: WIDE },
-    wide: { size: [0.34, 0.62], at: [0.88, 0.44], stops: WIDE },
+    phone: { size: [1, 0.38], at: [0.5, 0.16], stops: WIDE },
+    wide: { size: [0.95, 0.95], at: [0.6, 0.45], stops: WIDE },
   },
   band: (() => {
     const band: Fade = {
@@ -253,10 +355,27 @@ type Props = {
   surface?: Surface;
   /** Radial fade drawn into the field (no CSS mask needed). */
   fade?: FadeName;
+  /** Centres the fade on this element instead of the preset point, and follows it as layout shifts. */
+  fadeAnchor?: RefObject<HTMLElement | null>;
+  /** Keeps a quiet patch of paper the size of this element (the mark) at the fade's centre. */
+  clearOf?: RefObject<HTMLElement | null>;
+  /** Element whose untransformed box `revealFrom` fractions are measured against (defaults to `clearOf`). */
+  revealBox?: RefObject<HTMLElement | null>;
+  /**
+   * Leave out to show the field as soon as it is ready. `null` holds it back as bare paper; a
+   * point then reveals it outward from there, and a faint pulse leaves it now and then. The
+   * point is in fractions of `clearOf`'s box (the mark's green dot), placed from layout so
+   * the mark's own scaling (intro, scroll) and replays don't move it.
+   */
+  revealFrom?: readonly [number, number] | null;
   /** Character cell height in CSS pixels; width follows a monospace ratio. */
   cell?: number;
   /** Cycles through these messages. Pass an empty list to draw only the background. */
   messages?: readonly string[];
+  /** Image URL per message (same order), shown as a round photo beside it while it types. */
+  avatars?: readonly (string | null)[];
+  /** Messages land clear of these elements' text (headings, labels, buttons). */
+  avoid?: readonly RefObject<HTMLElement | null>[];
   className?: string;
   style?: CSSProperties;
 };
@@ -265,11 +384,39 @@ export function AsciiField({
   surface = "base",
   cell = 16,
   fade,
+  fadeAnchor,
+  clearOf,
+  revealBox,
+  revealFrom,
   messages,
+  avatars,
+  avoid,
   className = "",
   style,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const photoRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const avoidRef = useRef(avoid);
+  avoidRef.current = avoid;
+  const near = useNearViewport(canvasRef, "600px 0px");
+  /** The latest `revealFrom`, for a setup that runs later, and the running setup's trigger. */
+  const revealRef = useRef(revealFrom);
+  const startRevealRef = useRef<((from: readonly [number, number]) => void) | undefined>(undefined);
+  /** The latest `messages`, applied in-place without tearing down the WebGL context. */
+  const messagesRef = useRef(messages);
+  const avatarsRef = useRef(avatars);
+  const updateMessagesRef = useRef<(() => void) | undefined>(undefined);
+  /** Set once the reveal has run, so a rebuild (lost WebGL context) doesn't replay it. */
+  const revealedRef = useRef(false);
+  useEffect(() => {
+    revealRef.current = revealFrom;
+    if (revealFrom) startRevealRef.current?.(revealFrom);
+  }, [revealFrom]);
+  useEffect(() => {
+    messagesRef.current = messages;
+    avatarsRef.current = avatars;
+    updateMessagesRef.current?.();
+  }, [messages, avatars]);
   const [failed, setFailed] = useState(false);
   /** Bumped when the browser hands back a lost WebGL context, to rebuild everything on it. */
   const [generation, setGeneration] = useState(0);
@@ -277,7 +424,7 @@ export function AsciiField({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `generation` only forces a rebuild; setup reads the rest
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !near) return;
     // Shader compiles and the first frames are the heaviest main-thread work on the page. Wait
     // until the browser is idle so they don't hold up the hero text or hydration.
     let teardown: (() => void) | undefined;
@@ -294,7 +441,7 @@ export function AsciiField({
       else clearTimeout(idle);
       teardown?.();
     };
-  }, [cell, surface, fade, messages, generation]);
+  }, [near, cell, surface, fade, fadeAnchor, clearOf, revealBox, generation]);
 
   function setup(canvas: HTMLCanvasElement): (() => void) | undefined {
     const gl = canvas.getContext("webgl", {
@@ -337,13 +484,26 @@ export function AsciiField({
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
     // Unit 1: the phrases (exact lookups, so nearest filtering).
-    const customWords = messages?.length ? messages : undefined;
-    const phrases = messages === undefined ? WORDS : [messages[0] ?? ""];
-    const wordLength = (customWords ?? WORDS).reduce(
-      (length, word) => Math.max(length, [...word].length),
-      1,
-    );
-    let glyphs = customWords ? [...new Set([...GLYPHS, ...customWords[0]])] : GLYPHS;
+    let customWords: readonly string[] | undefined;
+    let avatarUrls: readonly (string | null)[] = [];
+    /** A name on screen: its group's first cell (photo, then "@name"), row, which name, cycle. */
+    type Slot = { col: number; row: number; word: number; cycle: number; life: number };
+    const slots: Slot[] = Array.from({ length: MAX_SLOTS }, () => ({
+      col: 0,
+      row: 0,
+      word: -1,
+      cycle: Number.NaN,
+      life: -1,
+    }));
+    const slotData = new Float32Array(MAX_SLOTS * 4);
+    let slotCount = 0;
+    /** Free places for a name, in cells, scored by how visible the field is there. */
+    let spots: { col: number; row: number; score: number }[] = [];
+    /** Sizes for the current layout, in device px; `size` is the photo (0: no photos). */
+    const place = { photoCols: 0, group: 1, size: 0, cellW: 1, cellH: 1, dpr: 1 };
+    let phrases: readonly string[] = WORDS;
+    let wordLength = 1;
+    let glyphs: readonly string[] = GLYPHS;
     const words = gl.createTexture();
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, words);
@@ -351,17 +511,6 @@ export function AsciiField({
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      wordLength,
-      phrases.length,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      wordTable(phrases, wordLength, glyphs),
-    );
 
     // Unit 0: the glyph atlas.
     gl.activeTexture(gl.TEXTURE0);
@@ -381,7 +530,6 @@ export function AsciiField({
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     const framebuffer = gl.createFramebuffer();
-    gl.activeTexture(gl.TEXTURE0);
     const grid = { cols: 0, rows: 0, cellW: 0, cellH: 0 };
 
     const cu = (name: string) => gl.getUniformLocation(cellProgram, name);
@@ -391,8 +539,15 @@ export function AsciiField({
     const uTime = cu("uTime");
     const uPointer = cu("uPointer");
     const uLevel = cu("uLevel");
-    const uWordStart = cu("uWordStart");
-    const uCustomPhase = cu("uCustomPhase");
+    const uSlots = cu("uSlots");
+    const uPulseAt = cu("uPulseAt");
+    const uPulseAge = cu("uPulseAge");
+    const uClearAt = du("uClearAt");
+    const uClearSize = du("uClearSize");
+    const uRevealAt = du("uRevealAt");
+    const uRevealR = du("uRevealR");
+    const uRevealBand = du("uRevealBand");
+    const uFlicker = du("uFlicker");
     const dCell = du("uCell");
     const dRes = du("uRes");
     const uMaskAt = du("uMaskAt");
@@ -400,6 +555,17 @@ export function AsciiField({
     const uStops = du("uStops");
     const uMasked = du("uMasked");
     const wideQuery = matchMedia("(min-width: 768px)");
+    /** The fade's centre as fractions of the canvas: the anchor's centre, else `preset`. */
+    const fadeAt = (preset: readonly [number, number]): readonly [number, number] => {
+      const anchor = fadeAnchor?.current;
+      const box = canvas.getBoundingClientRect();
+      if (!anchor || !box.width || !box.height) return preset;
+      const a = anchor.getBoundingClientRect();
+      return [
+        (a.left + a.width / 2 - box.left) / box.width,
+        (a.top + a.height / 2 - box.top) / box.height,
+      ];
+    };
     const setFade = () => {
       // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
       gl.useProgram(drawProgram);
@@ -408,20 +574,28 @@ export function AsciiField({
       const f = FADES[fade][wideQuery.matches ? "wide" : "phone"];
       // Pad to the shader's 10 stops by repeating the last one.
       const stops = Array.from({ length: 10 }, (_, i) => f.stops[Math.min(i, f.stops.length - 1)]);
-      gl.uniform2f(uMaskAt, f.at[0], f.at[1]);
+      const [x, y] = fadeAt(f.at);
+      gl.uniform2f(uMaskAt, x, y);
       gl.uniform2f(uMaskSize, f.size[0], f.size[1]);
       gl.uniform2fv(uStops, stops.flat() as number[]);
+      // Soft Gaussian elliptical clearing around the mark's untransformed box.
+      const mark = (revealBox ?? clearOf)?.current;
+      if (mark?.offsetWidth) {
+        const scale = canvas.width / Math.max(1, canvas.clientWidth);
+        gl.uniform2f(uClearAt, x * canvas.width, (1 - y) * canvas.height);
+        gl.uniform2f(uClearSize, mark.offsetWidth * scale * 0.62, mark.offsetHeight * scale * 0.95);
+      } else gl.uniform2f(uClearSize, 0, 0);
     };
     const uGrid = du("uGrid");
     const uInk = du("uInk");
     const uPaper = du("uPaper");
     const uInkCol = du("uInkCol");
+    const uWordCount = cu("uWordCount");
+    const uWordLen = cu("uWordLen");
+    const uCustomWord = cu("uCustomWord");
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
     gl.useProgram(cellProgram);
     gl.uniform1i(cu("uWords"), 1);
-    gl.uniform1f(cu("uWordCount"), phrases.length);
-    gl.uniform1f(cu("uWordLen"), wordLength);
-    gl.uniform1f(cu("uCustomWord"), customWords ? 1 : 0);
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
     gl.useProgram(drawProgram);
     gl.uniform1i(du("uAtlas"), 0);
@@ -448,12 +622,55 @@ export function AsciiField({
     let level = 0;
     let time = 12;
     let messageTime = MESSAGE_SECONDS * 0.5;
-    let messageIndex = 0;
     let last = 0;
     let raf = 0;
     let visible = false;
     let atlasKey = "";
     let disposed = false;
+    /** none: always shown. held: bare paper until told. running: the front is out (or done). */
+    const reveal = {
+      state: (revealRef.current === undefined ? "none" : "held") as "none" | "held" | "running",
+      from: null as readonly [number, number] | null,
+      start: 0,
+      reach: 0,
+      band: 0,
+    };
+
+    /** Where the reveal starts, in drawing-buffer pixels, and how far it has to go. */
+    const placeReveal = () => {
+      const from = reveal.from;
+      const box = canvas.getBoundingClientRect();
+      if (!from || !box.width || !box.height) return;
+      // From layout, like the quiet patch: the fade's centre plus the point's offset within the
+      // mark's untransformed box.
+      const [cx, cy] = fadeAt(
+        fade ? FADES[fade][wideQuery.matches ? "wide" : "phone"].at : [0.5, 0.5],
+      );
+      const mark = (revealBox ?? clearOf)?.current;
+      const dx = mark ? (from[0] - 0.5) * mark.offsetWidth : 0;
+      const dy = mark ? (from[1] - 0.5) * mark.offsetHeight : 0;
+      const scale = canvas.width / box.width;
+      const x = (cx * box.width + dx) * scale;
+      const y = canvas.height - (cy * box.height + dy) * scale;
+      reveal.reach = Math.max(
+        Math.hypot(x, y),
+        Math.hypot(canvas.width - x, y),
+        Math.hypot(x, canvas.height - y),
+        Math.hypot(canvas.width - x, canvas.height - y),
+      );
+      // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
+      gl.useProgram(drawProgram);
+      gl.uniform2f(uRevealAt, x, y);
+      // The cell pass works in units of the shorter side, centred.
+      const m = Math.min(canvas.width, canvas.height);
+      // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
+      gl.useProgram(cellProgram);
+      gl.uniform2f(uPulseAt, (x - canvas.width / 2) / m, (y - canvas.height / 2) / m);
+    };
+
+    /** Seconds since the reveal began, or -1 while there is none. */
+    const revealAge = () =>
+      reveal.state === "running" ? (performance.now() - reveal.start) / 1000 : -1;
 
     const draw = (t: number) => {
       if (!grid.cols) return;
@@ -465,30 +682,10 @@ export function AsciiField({
       gl.uniform1f(uTime, t);
       gl.uniform2f(uPointer, pointer.x, pointer.y);
       gl.uniform1f(uLevel, level);
-      if (customWords) {
-        const phase = messageTime / MESSAGE_SECONDS;
-        const index = Math.floor(phase);
-        gl.uniform1f(uCustomPhase, phase - index);
-        if (index !== messageIndex) {
-          messageIndex = index;
-          const word = customWords[index];
-          glyphs = [...new Set([...GLYPHS, ...word])];
-          gl.activeTexture(gl.TEXTURE1);
-          gl.texSubImage2D(
-            gl.TEXTURE_2D,
-            0,
-            0,
-            0,
-            wordLength,
-            1,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            wordTable([word], wordLength, glyphs),
-          );
-          gl.activeTexture(gl.TEXTURE0);
-          uploadAtlas(grid.cellW, grid.cellH);
-        }
-      }
+      const age = reduced ? -1 : revealAge();
+      const sincePulse = age - REVEAL_SECONDS - PULSE_DELAY;
+      gl.uniform1f(uPulseAge, sincePulse >= 0 ? sincePulse % PULSE_PERIOD : -1);
+      if (customWords) updateSlots();
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // Pass 2: glyphs, per pixel.
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -496,7 +693,29 @@ export function AsciiField({
       // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
       gl.useProgram(drawProgram);
       gl.uniform1f(uGlyphCount, glyphs.length);
+      let radius = 1e6;
+      if (reveal.state === "held") radius = -1;
+      else if (age >= 0 && age < REVEAL_SECONDS) {
+        // Fast off the dot, easing as it reaches the edges.
+        const p = 1 - (1 - age / REVEAL_SECONDS) ** 3;
+        radius = (reveal.reach + reveal.band) * p;
+      }
+      gl.uniform1f(uRevealR, radius);
+      gl.uniform1f(uFlicker, Math.floor(t * 16) % 64);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    const startReveal = (from: readonly [number, number]) => {
+      if (reveal.state !== "held") return;
+      reveal.from = from;
+      reveal.state = "running";
+      reveal.start = performance.now();
+      placeReveal();
+      // Reduced motion, or a rebuild after it already ran: no front, the field is just there.
+      if (reduced || revealedRef.current) reveal.start -= REVEAL_SECONDS * 1000;
+      revealedRef.current = true;
+      draw(time);
+      start();
     };
 
     const uploadAtlas = (w: number, h: number) => {
@@ -506,6 +725,234 @@ export function AsciiField({
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawAtlas(w, h, glyphs));
     };
+
+    /** Alpha of the drawn fade at a point, in fractions of the canvas (the shader's maths). */
+    const fadeAlpha = (x: number, y: number) => {
+      if (!fade) return 1;
+      const f = FADES[fade][wideQuery.matches ? "wide" : "phone"];
+      const [ax, ay] = fadeAt(f.at);
+      const d = Math.hypot((x - ax) / f.size[0], (y - ay) / f.size[1]);
+      if (d <= f.stops[0][0]) return f.stops[0][1];
+      for (let i = 1; i < f.stops.length; i++) {
+        const [o0, a0] = f.stops[i - 1];
+        const [o1, a1] = f.stops[i];
+        if (d <= o1) return a0 + ((a1 - a0) * (d - o0)) / Math.max(o1 - o0, 1e-4);
+      }
+      return 0;
+    };
+
+    /** Every place a name fits: inside the visible field, clear of the page's text. */
+    const findSpots = () => {
+      const { cellW, cellH, dpr, group } = place;
+      const w = canvas.width;
+      const h = canvas.height;
+      const box = canvas.getBoundingClientRect();
+      if (!box.width || !box.height) return [];
+      const padX = (2 * cellW) / dpr;
+      const padY = (0.9 * cellH) / dpr;
+      const blocked = (avoidRef.current ?? []).flatMap((ref) => {
+        const el = ref.current;
+        if (!el) return [];
+        // The text's own boxes, not the element's: a heading block is wider than its words.
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+        if (!r.width) return [];
+        return [
+          {
+            l: r.left - box.left - padX,
+            r: r.right - box.left + padX,
+            t: r.top - box.top - padY,
+            b: r.bottom - box.top + padY,
+          },
+        ];
+      });
+      const columns = Math.floor(w / cellW);
+      const rows = Math.floor(h / cellH);
+      const found: typeof spots = [];
+      // A few rows off the section's top and bottom edges.
+      for (let row = 3; row < rows - 3; row++) {
+        const t = (h - (row + 1) * cellH) / dpr;
+        const b = (h - row * cellH) / dpr;
+        for (let col = 1; col + group < columns; col++) {
+          const l = (col * cellW) / dpr;
+          const r = ((col + group) * cellW) / dpr;
+          if (blocked.some((z) => l < z.r && r > z.l && t < z.b && b > z.t)) continue;
+          const y = (t + b) / 2 / box.height;
+          // The whole name sits where the field shows, both ends.
+          const score = Math.min(fadeAlpha(l / box.width, y), fadeAlpha(r / box.width, y));
+          if (score >= 0.35) found.push({ col, row, score });
+        }
+      }
+      return found;
+    };
+
+    /** A free spot for slot `i`, away from the other names, varied from cycle to cycle. */
+    const pickSpot = (i: number) => {
+      const { group, cellW, cellH } = place;
+      const others = slots.filter((s, j) => j !== i && j < slotCount && s.word >= 0);
+      const scored: { spot: (typeof spots)[number]; value: number }[] = [];
+      for (const spot of spots) {
+        let nearest = Number.POSITIVE_INFINITY;
+        let clear = true;
+        for (const o of others) {
+          if (
+            Math.abs(o.row - spot.row) < 3 &&
+            spot.col < o.col + group + 3 &&
+            o.col < spot.col + group + 3
+          ) {
+            clear = false;
+            break;
+          }
+          nearest = Math.min(
+            nearest,
+            Math.hypot((spot.col - o.col) * cellW, (spot.row - o.row) * cellH * 1.5),
+          );
+        }
+        if (!clear) continue;
+        const room = Number.isFinite(nearest) ? nearest : 1e4;
+        scored.push({ spot, value: Math.min(room, 600) * (0.4 + 0.6 * spot.score) });
+      }
+      if (!scored.length) return null;
+      scored.sort((a, b) => b.value - a.value);
+      // One of the roomiest few, so names don't keep landing in the same place.
+      return scored[Math.floor(Math.random() * Math.min(8, scored.length))].spot;
+    };
+
+    /**
+     * Names are dealt from a shuffled deck: everyone gets a turn, in a random order, before
+     * anyone comes round again. Never a name that's already on screen, nor the slot's last one.
+     */
+    let deck: number[] = [];
+    const shuffled = (n: number) => {
+      const cards = Array.from({ length: n }, (_, k) => k);
+      for (let k = n - 1; k > 0; k--) {
+        const r = Math.floor(Math.random() * (k + 1));
+        [cards[k], cards[r]] = [cards[r], cards[k]];
+      }
+      return cards;
+    };
+    const chooseWord = (i: number, previous: number) => {
+      const n = customWords?.length ?? 0;
+      if (!n) return -1;
+      const busy = new Set(
+        slots.flatMap((s, j) => (j !== i && j < slotCount && s.word >= 0 ? [s.word] : [])),
+      );
+      // Skip a repeat of this slot's own last name whenever anyone else is free.
+      if (previous >= 0 && n - busy.size > 1) busy.add(previous);
+      for (let round = 0; round < 2; round++) {
+        if (!deck.length) deck = shuffled(n);
+        const at = deck.findIndex((word) => !busy.has(word));
+        if (at >= 0) return deck.splice(at, 1)[0];
+        deck = [];
+      }
+      return -1;
+    };
+
+    let photoShown: (string | null)[] = [];
+    /** Shows slot `i`'s photo while its name is typed out. */
+    const showPhoto = (i: number) => {
+      const photo = photoRefs.current[i];
+      if (!photo) return;
+      const s = slots[i];
+      const url = place.size && i < slotCount && s.word >= 0 ? avatarUrls[s.word] : null;
+      const shown = url && s.life >= AVATAR_SHOWN[0] && s.life < AVATAR_SHOWN[1] ? url : null;
+      if (shown === photoShown[i]) return;
+      photoShown[i] = shown;
+      if (shown && photo.getAttribute("src") !== shown) photo.src = shown;
+      photo.dataset.shown = shown ? "true" : "false";
+    };
+
+    /** Sets slot `i`'s photo just left of its "@", centred on its row (GL rows count from the bottom). */
+    const placePhoto = (i: number) => {
+      const photo = photoRefs.current[i];
+      if (!photo || !place.size) return;
+      const { cellW, cellH, dpr, size, photoCols } = place;
+      const s = slots[i];
+      const right = (s.col + photoCols) * cellW - cellW * 0.2;
+      const middle = canvas.height - (s.row + 0.5) * cellH;
+      Object.assign(photo.style, {
+        left: `${canvas.offsetLeft + (right - size) / dpr}px`,
+        top: `${canvas.offsetTop + (middle - size / 2) / dpr}px`,
+        width: `${size / dpr}px`,
+        height: `${size / dpr}px`,
+      });
+    };
+
+    /** Each slot runs its own staggered cycle; a new cycle brings a new name to a new spot. */
+    const updateSlots = () => {
+      for (let i = 0; i < MAX_SLOTS; i++) {
+        const s = slots[i];
+        if (i >= slotCount) {
+          s.word = -1;
+          slotData.set([0, 0, 0, -1], i * 4);
+          showPhoto(i);
+          continue;
+        }
+        const t = messageTime / MESSAGE_SECONDS + i / slotCount;
+        const cycle = Math.floor(t);
+        if (cycle !== s.cycle) {
+          s.cycle = cycle;
+          const previous = s.word;
+          s.word = -1;
+          const word = chooseWord(i, previous);
+          const spot = word >= 0 ? pickSpot(i) : null;
+          if (spot) {
+            Object.assign(s, { word, col: spot.col, row: spot.row });
+            placePhoto(i);
+          }
+        }
+        s.life = reduced ? 0.5 : t - cycle;
+        slotData.set(
+          [s.col + place.photoCols, s.row, Math.max(s.word, 0), s.word >= 0 ? s.life : -1],
+          i * 4,
+        );
+        showPhoto(i);
+      }
+      gl.uniform4fv(uSlots, slotData);
+    };
+
+    /** Uploads phrase data and precomputes all unique glyphs once, avoiding shader rebuilds or per-word atlas uploads. */
+    const applyMessages = (shouldResize = false) => {
+      const next = messagesRef.current;
+      avatarUrls = avatarsRef.current ?? [];
+      // Warm the cache so each photo is ready the moment its name starts typing.
+      for (const url of avatarUrls) if (url) new Image().src = url;
+      customWords = next?.length ? next : undefined;
+      phrases = next === undefined ? WORDS : next.length ? next : [""];
+      wordLength = (customWords ?? WORDS).reduce(
+        (length, word) => Math.max(length, [...word].length),
+        1,
+      );
+      glyphs = customWords
+        ? [...new Set([...GLYPHS, ...customWords.flatMap((w) => [...w])])]
+        : GLYPHS;
+      messageTime = MESSAGE_SECONDS * 0.5;
+      deck = [];
+      for (const slot of slots) Object.assign(slot, { cycle: Number.NaN, word: -1 });
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, words);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        wordLength,
+        phrases.length,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        wordTable(phrases, wordLength, glyphs),
+      );
+      gl.activeTexture(gl.TEXTURE0);
+      // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
+      gl.useProgram(cellProgram);
+      gl.uniform1f(uWordCount, phrases.length);
+      gl.uniform1f(uWordLen, wordLength);
+      gl.uniform1f(uCustomWord, customWords ? 1 : 0);
+      photoShown = [];
+      if (shouldResize) resize();
+    };
+    applyMessages();
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, wideQuery.matches ? 2 : 1);
@@ -541,19 +988,26 @@ export function AsciiField({
       gl.uniform2f(cRes, w, h);
       gl.uniform2f(cCell, cellW, cellH);
       if (customWords) {
-        const wide = wideQuery.matches;
-        const anchor = fade ? FADES[fade][wide ? "wide" : "phone"].at[0] : 0.5;
-        const left = Math.round((w * anchor) / cellW - wordLength / 2);
-        const lastStart = Math.floor(w / cellW) - wordLength - 1;
-        const row = Math.floor((h * (wide ? 0.73 : 0.78)) / cellH);
-        gl.uniform2f(uWordStart, Math.max(0, Math.min(left, lastStart)), row);
+        // The photo sits against the "@", as tall as the name's letters (the atlas font).
+        const size = avatarUrls.length ? Math.min(cellH, cellW / 0.62) : 0;
+        const photoCols = size ? Math.ceil(size / cellW + 0.2) : 0;
+        Object.assign(place, { photoCols, group: photoCols + wordLength, size, cellW, cellH, dpr });
+        spots = findSpots();
+        // Hold one name back so there's always someone new to deal in.
+        slotCount = Math.min(MAX_SLOTS, Math.max(1, customWords.length - 1));
+        // Re-place everyone for the new layout.
+        for (const slot of slots) Object.assign(slot, { cycle: Number.NaN, word: -1 });
       }
       // biome-ignore lint/correctness/useHookAtTopLevel: WebGL call, not a React hook
       gl.useProgram(drawProgram);
       gl.uniform2f(dCell, cellW, cellH);
       gl.uniform2f(uGrid, cols, rows);
       gl.uniform2f(dRes, w, h);
+      // Set even with no reveal: the shader divides by it.
+      reveal.band = cellH * 6;
+      gl.uniform1f(uRevealBand, reveal.band);
       setFade();
+      placeReveal();
       // Resizing the backing store clears it; paint now rather than show a blank frame.
       draw(time);
       canvas.dataset.ready = "";
@@ -563,7 +1017,7 @@ export function AsciiField({
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 1 / 60;
       last = now;
       time = (time + dt) % 900;
-      if (customWords) messageTime = (messageTime + dt) % (MESSAGE_SECONDS * customWords.length);
+      if (customWords) messageTime = (messageTime + dt) % 1e5;
       const ease = 1 - Math.exp(-dt * 2.2);
       pointer.x += (target.x - pointer.x) * ease;
       pointer.y += (target.y - pointer.y) * ease;
@@ -574,7 +1028,8 @@ export function AsciiField({
     };
 
     const start = () => {
-      if (reduced || raf || !visible || document.hidden) return;
+      // Skip spinning a 60fps loop while held as bare paper waiting for the mark intro.
+      if (reduced || raf || !visible || document.hidden || reveal.state === "held") return;
       last = 0;
       raf = requestAnimationFrame(frame);
     };
@@ -584,7 +1039,7 @@ export function AsciiField({
     };
 
     const onPointer = (event: PointerEvent) => {
-      if (event.pointerType === "touch") return;
+      if (!visible || event.pointerType === "touch") return;
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -606,6 +1061,11 @@ export function AsciiField({
 
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
+    if (fadeAnchor?.current) resizeObserver.observe(fadeAnchor.current);
+    if (clearOf?.current) resizeObserver.observe(clearOf.current);
+    if (revealBox?.current && revealBox.current !== clearOf?.current) {
+      resizeObserver.observe(revealBox.current);
+    }
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       if (visible) start();
@@ -616,19 +1076,27 @@ export function AsciiField({
       setPalette();
       if (reduced || !raf) draw(time);
     });
-    // Redraw the glyphs once the mono font has loaded, so the atlas isn't a fallback face.
-    document.fonts?.ready.then(() => {
-      if (disposed) return;
-      atlasKey = "";
-      resize();
-    });
+    // Redraw the glyphs once the mono font has loaded, if it wasn't already ready at setup time.
+    const monoLoaded = document.fonts?.check('500 16px "JetBrains Mono Variable"') ?? false;
+    if (!monoLoaded) {
+      document.fonts?.ready.then(() => {
+        if (disposed) return;
+        atlasKey = "";
+        resize();
+      });
+    }
 
     if (!reduced) window.addEventListener("pointermove", onPointer, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
     resize();
+    startRevealRef.current = startReveal;
+    updateMessagesRef.current = () => applyMessages(true);
+    if (revealRef.current) startReveal(revealRef.current);
 
     return () => {
       disposed = true;
+      startRevealRef.current = undefined;
+      updateMessagesRef.current = undefined;
       stop();
       resizeObserver.disconnect();
       intersection.disconnect();
@@ -652,11 +1120,32 @@ export function AsciiField({
 
   if (failed) return <Fallback surface={surface} className={className} style={style} />;
   return (
-    <canvas
-      ref={canvasRef}
-      className={`block opacity-0 transition-opacity duration-700 data-ready:opacity-100 ${className}`}
-      style={style}
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className={`block opacity-0 transition-opacity duration-700 data-ready:opacity-100 ${className}`}
+        style={style}
+      />
+      {avatars?.length
+        ? // One per slot, placed and swapped by the field as names type; hidden until then.
+          Array.from({ length: MAX_SLOTS }, (_, i) => (
+            <img
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed slots, never reordered
+              key={i}
+              ref={(el) => {
+                photoRefs.current[i] = el;
+              }}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              data-shown="false"
+              className="pointer-events-none absolute z-[1] rounded-full object-cover ring-1 ring-ink/10 transition-[opacity,scale] duration-500 ease-out data-[shown=false]:scale-90 data-[shown=false]:opacity-0"
+              style={{ width: 0, height: 0 }}
+            />
+          ))
+        : null}
+    </>
   );
 }
 

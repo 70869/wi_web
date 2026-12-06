@@ -1,12 +1,22 @@
-import { m, useInView, useMotionValue, useMotionValueEvent } from "motion/react";
+import { useInView, useMotionValue, useMotionValueEvent } from "motion/react";
+import * as m from "motion/react-m";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { PeekingAgent } from "@/components/PeekingAgent";
 import { type SectionOffset, useSectionProgress } from "@/components/ScrollFx";
 import { Label, Quoted, TextLink } from "@/components/ui";
+import { VideoDialog } from "@/components/VideoDialog";
 import { useMediaQuery } from "@/lib/media";
 import { site } from "@/lib/site";
 
-const route = [
+type Stop = {
+  year: string;
+  title: string;
+  body: string;
+  link?: { href: string; label: string };
+  video?: { id: string; title: string; label: string };
+};
+
+const route: Stop[] = [
   {
     year: "2017",
     title: "lovetaps",
@@ -16,19 +26,23 @@ const route = [
   {
     year: "2020",
     title: "Our servers",
-    body: "We built the servers the scene was missing. A Reddit post about flashboosting spread the word.",
+    body: "We built the servers the scene was missing. A Reddit post about flashboosting spread the word, and they grew to 10,000 players a month.",
     link: { href: site.reddit, label: "The original post" },
   },
   {
     year: "2023",
     title: "wired-in",
-    body: "We announced wired-in. 10,000 players a month by then.",
-    link: { href: site.announcement, label: "The announcement" },
+    body: "The servers had closed by then. We announced wired-in as what came next.",
+    video: {
+      id: site.announcementVideoId,
+      title: "The wired-in announcement",
+      label: "Play the video",
+    },
   },
   {
     year: "Today",
     title: "Apps, tools and servers",
-    body: "Apps and open-source tools. The servers stay up for the people who brought us here.",
+    body: "Apps and open-source tools, and community servers for the people who brought us here.",
   },
 ];
 
@@ -53,7 +67,7 @@ const names = [
 const lines = [
   { text: "It started", from: 0.06, to: 0.62, className: "" },
   { text: "with movement.", from: 0.9, to: 0.08, className: "" },
-  { text: "Still moving.", from: 0.12, to: 0.7, className: "text-inv-muted" },
+  { text: "Still moving.", from: 0.12, to: 0.7, className: "text-muted" },
 ];
 
 // useLayoutEffect warns during server rendering; the drift only matters in the browser.
@@ -115,7 +129,7 @@ function useHeadlineDrift(
   return { xs, lineRefs };
 }
 
-/** Stark inverse block: black on light theme, paper on dark. */
+/** Story and movement timeline on the active theme surface. */
 export function Statement() {
   const ref = useRef<HTMLElement>(null);
   const headlineRef = useRef<HTMLHeadingElement>(null);
@@ -125,22 +139,22 @@ export function Statement() {
   const marqueeInView = useInView(marqueeRef);
 
   return (
-    <m.section
+    <section
       id="story"
       ref={ref}
       aria-labelledby="story-title"
-      className={`relative overflow-hidden bg-inv py-24 text-inv-ink md:py-36`}
+      className="relative overflow-hidden bg-paper py-24 text-ink md:py-36"
     >
       <div className="mx-auto flex max-w-[1280px] items-center justify-between px-4 md:px-8">
-        <Label className="text-inv-muted">01 / Our story</Label>
-        <Quoted className="text-inv-accent">Est. 2017</Quoted>
+        <Label className="text-muted">01 / Our story</Label>
+        <Quoted className="text-accent-ink">Est. 2017</Quoted>
       </div>
 
       <div className="relative mt-14 md:mt-20">
         <h2
           id="story-title"
           ref={headlineRef}
-          className="relative z-[1] px-4 text-[calc((100vw-2rem)/7.6)] font-bold leading-[0.86] tracking-[-0.06em] md:px-8 md:text-[11.5vw] md:select-none"
+          className="relative z-[1] px-4 text-[calc((100vw-2rem)/7.6)] font-bold leading-[0.94] tracking-[-0.035em] md:px-8 md:text-[11.5vw] md:select-none"
         >
           {lines.map((line, i) => (
             <m.span
@@ -157,7 +171,7 @@ export function Statement() {
         </h2>
         <PeekingAgent
           gazeRef={headlineRef}
-          className="absolute -top-[9vw] right-0 -bottom-[3vw] z-0 hidden w-[34vw] [mask-image:linear-gradient(to_bottom,black_70%,transparent)] md:block"
+          className="absolute -top-[9vw] right-0 -bottom-[3vw] z-0 hidden w-[44vw] [mask-image:linear-gradient(to_bottom,black_70%,transparent)] md:block"
         />
       </div>
 
@@ -179,19 +193,27 @@ export function Statement() {
           {route.map((r, i) => (
             <li
               key={r.title}
-              className="grid grid-cols-[2.5rem_1fr] gap-x-4 gap-y-2 border-t border-inv-line py-6 last:border-b md:grid-cols-[3rem_8rem_1fr]"
+              className="grid grid-cols-[2.5rem_1fr] gap-x-4 gap-y-2 border-t border-line py-6 last:border-b md:grid-cols-[3rem_8rem_1fr]"
             >
-              <Label className="pt-1.5 text-inv-muted">{String(i + 1).padStart(2, "0")}</Label>
-              <span className="text-[22px] font-bold tracking-[-0.04em] md:text-[26px]">
+              <Label className="pt-1.5 text-muted">{String(i + 1).padStart(2, "0")}</Label>
+              <span className="text-[22px] font-bold tracking-[-0.02em] md:text-[26px]">
                 {r.year}
               </span>
               <div className="col-start-2 flex flex-col items-start gap-2 md:col-start-3">
                 <h3 className="text-[17px] font-semibold">{r.title}</h3>
-                <p className="max-w-[46ch] text-[16px] leading-[1.5] text-inv-muted">{r.body}</p>
+                <p className="max-w-[46ch] text-[16px] leading-[1.5] text-muted">{r.body}</p>
                 {r.link && (
                   <TextLink href={r.link.href} className="mt-1 text-[14px]">
                     {r.link.label}
                   </TextLink>
+                )}
+                {r.video && (
+                  <VideoDialog
+                    videoId={r.video.id}
+                    title={r.video.title}
+                    label={r.video.label}
+                    className="mt-1 text-[14px]"
+                  />
                 )}
               </div>
             </li>
@@ -200,11 +222,7 @@ export function Statement() {
       </div>
 
       {/* Marquee of what we do it for */}
-      <div
-        ref={marqueeRef}
-        className="mt-24 flex overflow-hidden border-y border-inv-line py-5 md:mt-32"
-        aria-hidden="true"
-      >
+      <div ref={marqueeRef} className="mt-24 flex overflow-hidden py-5 md:mt-32" aria-hidden="true">
         <div
           className="marquee-track flex shrink-0 gap-10 pr-10 whitespace-nowrap"
           style={{ animationPlayState: marqueeInView ? "running" : "paused" }}
@@ -213,7 +231,7 @@ export function Statement() {
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: the list is duplicated on purpose for the loop
               key={i}
-              className="text-[28px] font-semibold tracking-[-0.03em] md:text-[40px]"
+              className="text-[28px] font-semibold tracking-[-0.015em] md:text-[40px]"
             >
               {name}
             </span>
@@ -221,6 +239,6 @@ export function Statement() {
         </div>
       </div>
       <p className="sr-only">{names.join(", ")}.</p>
-    </m.section>
+    </section>
   );
 }

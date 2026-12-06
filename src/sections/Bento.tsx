@@ -1,41 +1,28 @@
-import { m } from "motion/react";
+import * as m from "motion/react-m";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { MemberWall } from "@/components/MemberWall";
-import { Label, SectionLabel, TextLink } from "@/components/ui";
+import { Quoted, SectionLabel, TextLink } from "@/components/ui";
 import { site } from "@/lib/site";
 
+const EASE = [0.16, 1, 0.3, 1] as const;
+
 const reveal = {
-  initial: { opacity: 0, y: 28 },
+  initial: { opacity: 0, y: 20 },
   whileInView: { opacity: 1, y: 0 },
   viewport: { once: true, margin: "-8%" },
 };
 
-function Card({
-  children,
-  className = "",
-  delay = 0,
-}: {
-  children: ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  return (
-    <m.div
-      {...reveal}
-      transition={{ duration: 0.9, delay, ease: [0.16, 1, 0.3, 1] }}
-      className={`relative flex flex-col overflow-hidden rounded-[22px] p-6 md:p-8 ${className}`}
-    >
-      {children}
-    </m.div>
-  );
-}
+function Keycap({ children, tone = "ink" }: { children: ReactNode; tone?: "ink" | "signal" }) {
+  const finish =
+    tone === "signal"
+      ? "justify-between bg-signal text-black shadow-[0_4px_0_0_#009952,inset_0_1px_0_rgb(255_255_255/0.45)] group-hover:shadow-[0_2px_0_0_#009952,inset_0_1px_0_rgb(255_255_255/0.45)] group-active:shadow-[0_0_0_0_#009952]"
+      : "justify-start bg-[#1a1a18] text-[#f7f7f2] ring-1 ring-white/10 shadow-[0_4px_0_0_#000000,inset_0_1px_0_rgb(255_255_255/0.14)] group-hover:shadow-[0_2px_0_0_#000000,inset_0_1px_0_rgb(255_255_255/0.14)] group-active:shadow-[0_0_0_0_#000000]";
 
-function Keycap({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex h-11 items-end justify-start rounded-[8px] px-2 pb-1.5 font-mono text-[10.5px] leading-none font-semibold uppercase shadow-[0_4px_0_0_rgb(0_0_0/0.28),inset_0_1px_0_rgb(255_255_255/0.22)] transition-[transform,box-shadow] duration-100 group-hover:translate-y-[2px] group-hover:shadow-[0_2px_0_0_rgb(0_0_0/0.28),inset_0_1px_0_rgb(255_255_255/0.22)] group-active:translate-y-[4px] group-active:shadow-[0_0_0_0_rgb(0_0_0/0.28)] ${className}`}
+      className={`flex h-11 items-end rounded-[8px] px-2.5 pb-2 font-mono text-[10.5px] leading-none font-semibold uppercase tracking-[0.06em] transition-[transform,box-shadow] duration-100 group-hover:translate-y-[2px] group-active:translate-y-[4px] ${finish}`}
     >
       {children}
     </span>
@@ -47,121 +34,104 @@ export function Bento() {
     <section
       id="open-source"
       aria-labelledby="bento-title"
-      className="mx-auto max-w-[1280px] px-4 py-24 md:px-8 md:py-36"
+      className="mx-auto max-w-[1280px] px-4 py-28 md:px-8 md:py-44"
     >
       <SectionLabel n="03" className="text-muted">
         How we work
       </SectionLabel>
-      <h2
+
+      <m.h2
         id="bento-title"
-        className="mt-6 max-w-[16ch] text-[12vw] font-bold leading-[0.92] tracking-[-0.055em] md:text-[6vw] xl:text-[80px]"
+        {...reveal}
+        transition={{ duration: 0.9, ease: EASE }}
+        className="mt-8 max-w-[14ch] text-[12vw] font-bold leading-[0.95] tracking-[-0.035em] sm:text-[10vw] md:text-[6.2vw] xl:text-[84px]"
       >
-        Open code. Real players. Things that work.
-      </h2>
+        Open code. Real players. <span className="text-muted">Things that work.</span>
+      </m.h2>
 
-      <div className="mt-14 grid gap-3 md:grid-cols-6">
-        <Card className="min-h-[240px] bg-[#ebebe5] dark:bg-[#1b1b19] md:order-4 md:col-span-3">
-          <span
-            aria-hidden="true"
-            className="absolute top-5 right-6 font-mono text-[64px] leading-none font-medium tracking-[-0.08em] text-ink/[0.08] md:right-7 md:text-[84px]"
-          >
-            {"{/}"}
-          </span>
-          <Label className="relative text-muted">Open source / MIT</Label>
-          <div className="relative mt-auto flex flex-col items-start gap-4 pt-8">
-            <h3 className="text-[30px] font-bold leading-[0.95] tracking-[-0.045em] md:text-[36px]">
-              Open source.
-            </h3>
-            <p className="max-w-[42ch] text-[17px] leading-[1.5] text-muted">
-              Read it. Fork it. Build on it.
-            </p>
-            <TextLink href={site.github} className="text-[15px]">
-              GitHub
-            </TextLink>
-          </div>
-        </Card>
-
-        <Card delay={0.08} className="bg-inv text-inv-ink md:order-2 md:col-span-2">
-          <Label className="text-inv-muted">Players / month</Label>
-          <span className="mt-8 text-[64px] font-bold leading-none tracking-[-0.06em] md:text-[76px]">
-            10,000
-          </span>
-          <p className="mt-3 text-[15px] text-inv-muted">On our original Counter-Strike servers.</p>
-        </Card>
-
-        <Card delay={0.14} className="bg-accent text-black md:order-3 md:col-span-2">
-          <Label className="text-black/70">Since 2017</Label>
-          <h3 className="mt-8 text-[30px] font-bold leading-[0.95] tracking-[-0.045em]">
-            It all started
-            <br />
-            with just a tap.
+      {/* Three quiet, unboxed truths on a single hairline */}
+      <m.div
+        {...reveal}
+        transition={{ duration: 0.9, delay: 0.08, ease: EASE }}
+        className="mt-16 grid gap-12 border-t border-line pt-10 md:mt-24 md:grid-cols-3 md:gap-12 md:pt-12"
+      >
+        <div className="flex flex-col items-start gap-3">
+          <h3 className="text-[24px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[28px]">
+            Open source.
           </h3>
-          <p className="mt-3 text-[15px] text-black/75">For the love of the game.</p>
-        </Card>
+          <p className="max-w-[30ch] text-[16px] leading-[1.55] text-muted">
+            Read it. Fork it. Build on it. Licensed under MIT.
+          </p>
+          <TextLink href={site.github} className="mt-2 text-[15px]">
+            GitHub
+          </TextLink>
+        </div>
 
-        <Card
-          delay={0.06}
-          className="bg-surface pt-[232px] md:order-1 md:col-span-4 md:row-span-2 md:min-h-[440px] md:pt-8"
-        >
-          <MemberWall />
-          <div className="relative flex flex-col items-start md:mt-auto">
-            <Label className="text-muted">Build the scene</Label>
-            <h3 className="mt-4 text-[28px] font-bold leading-[1] tracking-[-0.04em] md:text-[56px] md:leading-[0.95] md:tracking-[-0.045em]">
-              motive?
-            </h3>
-            <p className="mt-2 max-w-[30ch] text-[15px] text-muted md:mt-4 md:text-[17px] md:leading-[1.5]">
-              If you make things, we should talk.
-            </p>
-            <Link
-              to="/careers"
-              className="group mt-8 grid w-fit grid-cols-[2.75rem_2.75rem_6.25rem] gap-1.5"
-            >
-              <Keycap className="bg-[#2b2b29] text-[#f7f7f2]">W</Keycap>
-              <Keycap className="bg-[#2b2b29] text-[#f7f7f2]">I</Keycap>
-              <Keycap className="justify-between bg-signal text-black">
-                <span>Enter</span>
-                <svg
-                  viewBox="0 0 12 12"
-                  aria-hidden="true"
-                  className="size-[10.5px]"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M10 2v4.5H2.5M5 4 2.5 6.5 5 9" />
-                </svg>
-              </Keycap>
-              <span className="sr-only">Build with us</span>
-            </Link>
-          </div>
-        </Card>
+        <div className="flex flex-col items-start gap-3">
+          <h3 className="text-[24px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[28px]">
+            Private by default.
+          </h3>
+          <p className="max-w-[32ch] text-[16px] leading-[1.55] text-muted">
+            Software should do its job without watching you do it.
+          </p>
+          <TextLink href="/privacy" className="mt-2 text-[15px]">
+            Privacy notes
+          </TextLink>
+        </div>
 
-        <Card
-          delay={0.12}
-          className="min-h-[240px] bg-[#ebebe5] dark:bg-[#1b1b19] md:order-5 md:col-span-3"
-        >
-          <div className="flex items-center justify-between">
-            <Label className="text-muted">Privacy</Label>
-            <span className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-accent shadow-[0_0_10px_var(--accent)]" />
-              <Label className="text-muted">By design</Label>
-            </span>
-          </div>
-          <div className="mt-auto flex flex-col items-start gap-4 pt-8">
-            <h3 className="text-[30px] font-bold leading-[0.95] tracking-[-0.045em] md:text-[36px]">
-              Private by default.
-            </h3>
-            <p className="max-w-[42ch] text-[17px] leading-[1.5] text-muted">
-              Software should do its job without watching you do it.
-            </p>
-            <TextLink href="/privacy" className="text-[15px]">
-              Privacy notes
-            </TextLink>
-          </div>
-        </Card>
-      </div>
+        <div className="flex flex-col items-start gap-3">
+          <h3 className="text-[24px] font-bold leading-[1.08] tracking-[-0.02em] tabular-nums md:text-[28px]">
+            10,000 players a month.
+          </h3>
+          <p className="max-w-[32ch] text-[16px] leading-[1.55] text-muted">
+            On our original Counter-Strike servers. Started with a tap in 2017 — for the love of the
+            game.
+          </p>
+        </div>
+      </m.div>
+
+      {/* Singular asymmetric gallery pairing: invitation + sharp portrait */}
+      <m.div
+        {...reveal}
+        transition={{ duration: 0.9, delay: 0.12, ease: EASE }}
+        className="mt-24 grid gap-12 md:mt-36 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)] md:items-end md:gap-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]"
+      >
+        <div className="flex flex-col items-start">
+          <Quoted className="text-muted">Build the scene</Quoted>
+          <h3 className="mt-6 text-[16vw] font-bold leading-[0.92] tracking-[-0.035em] sm:text-[13vw] md:text-[7.5vw] xl:text-[104px]">
+            motive?
+          </h3>
+          <p className="mt-5 max-w-[28ch] text-[18px] leading-[1.45] text-muted md:text-[20px]">
+            If you make things, we should talk.
+          </p>
+
+          <Link
+            to="/careers"
+            className="group mt-10 grid w-fit grid-cols-[2.9rem_2.9rem_6.8rem] gap-1.5"
+          >
+            <Keycap>W</Keycap>
+            <Keycap>I</Keycap>
+            <Keycap tone="signal">
+              <span>Enter</span>
+              <svg
+                viewBox="0 0 12 12"
+                aria-hidden="true"
+                className="size-[10.5px]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M10 2v4.5H2.5M5 4 2.5 6.5 5 9" />
+              </svg>
+            </Keycap>
+            <span className="sr-only">Build with us</span>
+          </Link>
+        </div>
+
+        <MemberWall className="w-full max-w-[360px] md:max-w-none" />
+      </m.div>
     </section>
   );
 }

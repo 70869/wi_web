@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { type RefObject, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 // Match Tailwind's md breakpoint.
 export const DESKTOP_MEDIA = "(min-width: 48rem)";
@@ -17,4 +17,27 @@ export function useMediaQuery(query: string) {
   );
   const getSnapshot = useCallback(() => matchMedia(query).matches, [query]);
   return useSyncExternalStore(subscribe, getSnapshot, serverSnapshot);
+}
+
+/** Latches true once `ref` comes within `rootMargin` of the viewport, so below-the-fold work stays idle up front. */
+export function useNearViewport(ref: RefObject<Element | null>, rootMargin = "600px 0px") {
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    if (near) return;
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        setNear(true);
+        io.disconnect();
+      },
+      { rootMargin },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near, ref, rootMargin]);
+
+  return near;
 }

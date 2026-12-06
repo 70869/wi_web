@@ -1,4 +1,3 @@
-import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 import { inject } from "@vercel/analytics";
@@ -14,9 +13,12 @@ startReloadsAtTop();
 const root = document.getElementById("root");
 if (root) {
   // Load this URL's route chunk first so hydration matches the prerendered markup without suspending.
-  await pageFor(location.pathname)
+  const preloaded = await pageFor(location.pathname)
     .preload()
-    .catch(() => {});
+    .then(
+      () => true,
+      () => false,
+    );
   const app = (
     <StrictMode>
       <BrowserRouter>
@@ -25,9 +27,11 @@ if (root) {
     </StrictMode>
   );
   // Production pages arrive prerendered; dev starts from an empty root. Hydrate only markup
-  // rendered for this URL: a host's SPA fallback may serve another route's HTML.
+  // rendered for this URL once its chunk is ready: a host's SPA fallback may serve another route's HTML.
   const prerendered =
-    root.firstElementChild && root.dataset.route === pageFor(location.pathname).path;
+    preloaded &&
+    Boolean(root.firstElementChild) &&
+    root.dataset.route === pageFor(location.pathname).path;
   if (prerendered) hydrateRoot(root, app);
   else {
     root.replaceChildren();

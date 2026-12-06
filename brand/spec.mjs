@@ -11,12 +11,21 @@ export const C = {
   paper: "#F7F7F2",
   ink: "#0A0A0A",
   inkText: "#F2F2EC",
-  muted: "#55554F", // 6.98:1 on paper
-  invMuted: "#A3A39C", // 7.8:1 on ink
+  muted: "#4D5853", // 6.89:1 on paper
+  invMuted: "#9AA5A0", // 7.79:1 on ink
   signal: "#00FF88",
   signalInk: "#00703F", // small accent text on paper, 5.77:1
   yapVolt: "#A6FF00",
   yapMuted: "#5A5A54", // 6.46:1 on yap paper
+};
+
+// Option A from the Logo — refined board, cropped to the outline of the mark.
+export const WIRED_MARK = {
+  width: 210,
+  height: 86,
+  wire: "M12.2 25.4H36.3L64.9 73.8 93.5 12.3 122.1 73.8 148.5 25.5",
+  stroke: 24.2,
+  terminal: { cx: 188.5, cy: 25.4, r: 20.9 },
 };
 
 const YAP_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="240 268 56 56"><rect x="240" y="268" width="56" height="56" rx="14" fill="#A6FF00"/><path d="M260 280.75C262.9 280.75 265.25 283.1 265.25 286V291.5C265.25 294.75 267.25 296.75 270.75 296.75H271V286C271 283.1 273.35 280.75 276.25 280.75C279.15 280.75 281.5 283.1 281.5 286V295.5C281.5 299.25 280.5 302 278 305L273 310.75C271.1 312.95 267.775 313.175 265.575 311.275C263.375 309.375 263.15 306.05 265.05 303.85L267 301.625C259.25 300.5 254.75 296.75 254.75 290.75V286C254.75 283.1 257.1 280.75 260 280.75Z" fill="black"/></svg>`;
@@ -135,36 +144,20 @@ const bloom = (cx, cy, r, color, opacity) => ({
   fade: opacity,
 });
 
-/**
- * The Jack mark, from WiredMark in src/components/ui.tsx: a socket (`ink`) with a `signal` lead
- * plugged into it. Drawn in a 100×100 box and cropped to its visible area (2 19 90 62), `w` wide.
- * The gap around the lead is cut out of the socket, so the mark works on any background.
- */
-export function mark(x, y, w, ink, signal, name = "Mark") {
-  const s = w / 90;
-  const px = (v) => r1(x + (v - 2) * s);
-  const py = (v) => r1(y + (v - 19) * s);
-  const n = (v) => r1(v * s);
+function markMarkup(w, h, ink, signal, position = "") {
+  const { width, height, wire, stroke, terminal } = WIRED_MARK;
+  return `<svg xmlns="http://www.w3.org/2000/svg"${position} width="${w}" height="${h}" viewBox="0 0 ${width} ${height}" fill="none">
+  <path d="${wire}" stroke="${ink}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="${terminal.cx}" cy="${terminal.cy}" r="${terminal.r}" fill="${signal}"/>
+</svg>`;
+}
+
+function markAt(cx, cy, w, ink, signal, name = "Mark") {
+  const h = (w * WIRED_MARK.height) / WIRED_MARK.width;
   return [
-    {
-      // Socket: the r29 disc minus a rounded slot (r10) for the lead, so the gap is real.
-      k: "path",
-      name: `${name} / socket`,
-      d: `M${px(34.78)} ${py(40)}A${n(29)} ${n(29)} 0 1 1 ${px(34.78)} ${py(60)}H${px(58)}A${n(10)} ${n(10)} 0 0 0 ${px(58)} ${py(40)}Z`,
-      fill: ink,
-    },
-    {
-      k: "path",
-      name: `${name} / lead`,
-      d: `M${px(10)} ${py(50)}H${px(58)}`,
-      stroke: { color: signal, width: n(13), cap: "round" },
-    },
+    { k: "svg", name, x: cx - w / 2, y: cy - h / 2, w, h, markup: markMarkup(w, h, ink, signal) },
   ];
 }
-const markHeight = (w) => (w / 90) * 62;
-/** Mark centred on (cx, cy). */
-const markAt = (cx, cy, w, ink, signal, name) =>
-  mark(cx - w / 2, cy - markHeight(w) / 2, w, ink, signal, name);
 
 /** Rounded tile with the mark: the favicon / app icon, also the centre of every card's dot field. */
 function tile(
@@ -177,6 +170,14 @@ function tile(
     rect("Tile", cx - size / 2, cy - size / 2, size, size, bg, { r: r1(size * radius) }),
     ...markAt(cx, cy, size * markW, ink, signal),
   ];
+}
+
+export function faviconSvg() {
+  const [bg, mark] = tile(32, 32, 64);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="${bg.r}" fill="${bg.fill}"/>
+  ${markMarkup(mark.w, mark.h, C.inkText, C.signal, ` x="${mark.x}" y="${mark.y}"`)}
+</svg>\n`;
 }
 
 /**
@@ -427,7 +428,7 @@ function icon(name, size, out, o = {}) {
   };
 }
 
-/** 16px fills more of the tile so the socket and lead survive the downscale. */
+/** 16px fills more of the tile so the mark stays legible. */
 function icon16() {
   return {
     name: "Icon / favicon 16",
@@ -498,7 +499,7 @@ function brandSheet() {
   const swatches = [
     ["Paper", C.paper, "#f7f7f2", "Background", C.ink],
     ["Ink", C.ink, "#0a0a0a", "Text — 19.1:1", C.inkText],
-    ["Muted", C.muted, "#55554f", "Secondary — 6.98:1", C.inkText],
+    ["Muted", C.muted, "#4d5853", "Secondary — 6.89:1", C.inkText],
     ["Signal", C.signal, "#00ff88", "On ink only", C.ink],
     ["Signal ink", C.signalInk, "#00703f", "Small text — 5.77:1", C.inkText],
     ["yap volt", C.yapVolt, "#a6ff00", "yap only", C.ink],

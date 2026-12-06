@@ -1,4 +1,4 @@
-import { m, scroll, useMotionValue, useScroll, useSpring } from "motion/react";
+import { scroll, useMotionValue, type useScroll } from "motion/react";
 import { type RefObject, useEffect } from "react";
 
 export type SectionOffset = NonNullable<Parameters<typeof useScroll>[0]>["offset"];
@@ -23,17 +23,4 @@ export function useSectionProgress(
     };
   }, [ref, offset, enabled, progress]);
   return progress;
-}
-
-/** 2px accent hairline at the very top of the page, tracking scroll progress. */
-export function ScrollProgress() {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, { stiffness: 220, damping: 40, restDelta: 0.001 });
-  return (
-    <m.div
-      aria-hidden="true"
-      style={{ scaleX, transformOrigin: "0% 50%" }}
-      className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[2px] bg-accent"
-    />
-  );
 }

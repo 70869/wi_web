@@ -1,0 +1,11 @@
+Model Information:
+* title:	FBI | CS2 Agent Model №2
+* source:	https://sketchfab.com/3d-models/fbi-cs2-agent-model-no2-a27577f5052e41d6b48571afd13c1fd4
+* author:	6lucius (https://sketchfab.com/6lucius)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "FBI | CS2 Agent Model №2" (https://sketchfab.com/3d-models/fbi-cs2-agent-model-no2-a27577f5052e41d6b48571afd13c1fd4) by 6lucius (https://sketchfab.com/6lucius) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

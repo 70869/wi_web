@@ -1,19 +1,31 @@
-@import "tailwindcss";
-@import "lenis/dist/lenis.css";
+@import "tailwindcss" source("../src");
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@font-face {
+  font-family: "Acumin Variable Concept";
+  src: url("./assets/fonts/acumin-variable-concept.otf") format("opentype");
+  font-weight: 100 900;
+  font-stretch: 50% 115%;
+  font-style: normal;
+  font-display: swap;
+  /* Normalize Acumin's asymmetric hhea metrics (73.5% asc / 26.5% desc) to match cap-height centering. */
+  ascent-override: 93%;
+  descent-override: 23%;
+  line-gap-override: 0%;
+}
 
 /* ---------- Tokens ---------- */
 
 :root {
   --paper: #f7f7f2;
   --ink: #0a0a0a;
-  --muted: #55554f; /* 6.98:1 on paper */
+  --muted: #4d5853; /* 6.89:1 on paper */
   --line: rgb(10 10 10 / 0.14);
   --surface: #ffffff;
   --inv: #0a0a0a;
   --inv-ink: #f7f7f2;
-  --inv-muted: #a3a39c; /* 7.8:1 on ink */
+  --inv-muted: #9aa5a0; /* 7.79:1 on ink */
   --inv-line: rgb(247 247 242 / 0.16);
   --accent: #00ff88;
   --accent-ink: #00703f; /* accent for small text on paper, 5.77:1 */
@@ -24,12 +36,12 @@
   :root:not([data-theme="light"]) {
     --paper: #0a0a0a;
     --ink: #f2f2ec;
-    --muted: #a3a39c;
+    --muted: #9aa5a0;
     --line: rgb(242 242 236 / 0.16);
     --surface: #141413;
     --inv: #f2f2ec;
     --inv-ink: #0a0a0a;
-    --inv-muted: #55554f;
+    --inv-muted: #4d5853;
     --inv-line: rgb(10 10 10 / 0.14);
     --accent-ink: #00ff88;
     --inv-accent: #00703f;
@@ -39,12 +51,12 @@
 :root[data-theme="dark"] {
   --paper: #0a0a0a;
   --ink: #f2f2ec;
-  --muted: #a3a39c;
+  --muted: #9aa5a0;
   --line: rgb(242 242 236 / 0.16);
   --surface: #141413;
   --inv: #f2f2ec;
   --inv-ink: #0a0a0a;
-  --inv-muted: #55554f;
+  --inv-muted: #4d5853;
   --inv-line: rgb(10 10 10 / 0.14);
   --accent-ink: #00ff88;
   --inv-accent: #00703f;
@@ -71,7 +83,8 @@
   --color-yap-ink: #0a0a0a;
   --color-yap-volt: #a6ff00;
   --color-yap-muted: #5a5a54; /* 6.46:1 on yap paper */
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:
+    "Acumin Variable Concept", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -115,7 +128,7 @@
   --w-accent-ink: #ffffff;
 }
 
-/* yap: off-white, black and volt chartreuse, Inter + JetBrains Mono (from yap's site). */
+/* yap: off-white, black and volt chartreuse from yap's site. */
 .app-yap {
   --a-bg: #f7f7f2;
   --a-ink: #0a0a0a;
@@ -165,6 +178,21 @@
     --a-tone-2: #90baad;
     --a-tone-3: #a1e5ab;
     --a-tone-4: #adf6b1;
+    --w-mica:
+      radial-gradient(90% 80% at 0% 0%, #24332b 0, transparent 65%),
+      radial-gradient(80% 70% at 100% 100%, #2a2f2b 0, transparent 60%), #1d201f;
+    --w-text: #f3f3f3;
+    --w-text2: #c2c8c4;
+    --w-stroke: rgb(255 255 255 / 0.09);
+    --w-layer: rgb(255 255 255 / 0.03);
+    --w-card: rgb(255 255 255 / 0.05);
+    --w-field: rgb(255 255 255 / 0.06);
+    --w-hover: rgb(255 255 255 / 0.06);
+    --w-selected: rgb(108 203 143 / 0.14);
+    --w-button: rgb(255 255 255 / 0.06);
+    --w-dialog: #2b2f2d;
+    --w-accent: #6ccb8f;
+    --w-accent-ink: #0e1113;
   }
   :root:not([data-theme="light"]) .app-yap {
     --a-bg: #121211;
@@ -177,6 +205,20 @@
     --a-btn-hover: #f2f2ec;
     --a-btn-hover-ink: #0a0a0a;
     --a-volt-line: #a6ff00;
+    --w-mica: #1c1c1a;
+    --w-text: #f2f2ec;
+    --w-text2: #a3a39c;
+    --w-stroke: rgb(255 255 255 / 0.08);
+    --w-card: #262624;
+    --w-field: rgb(255 255 255 / 0.05);
+    --w-hover: rgb(255 255 255 / 0.06);
+    --w-selected: rgb(255 255 255 / 0.07);
+    --w-button: rgb(255 255 255 / 0.06);
+    --w-dialog: #2a2a28;
+    --w-accent: #a6ff00;
+    --w-accent-ink: #0a0a0a;
+    --w-curve: #a6ff00;
+    --w-volt: #a6ff00;
   }
 }
 
@@ -244,14 +286,6 @@
   background: var(--w-mica);
 }
 
-.app-surface {
-  background-color: var(--a-bg);
-  color: var(--a-ink);
-  transition:
-    background-color 700ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 700ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 /* ---------- Base ---------- */
 
 @layer base {
@@ -300,10 +334,10 @@
   mix-blend-mode: normal;
 }
 
-.theme-switching *,
-.theme-switching *::before,
-.theme-switching *::after {
-  transition: none !important;
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none;
 }
 
 /* The theme button's icon rides above the reveal: the old icon spins away and shrinks, the
@@ -333,6 +367,27 @@
 /* Shader fades live in AsciiField (FADES): CSS masks on a live canvas flicker in Chrome. */
 
 /* Paint-independent hero entrances run on the prerendered page, before hydration. */
+/* The video popup eases in over a blurred page. */
+@media (prefers-reduced-motion: no-preference) {
+  .video-dialog[open] {
+    animation: video-dialog-in 360ms var(--ease-out-expo);
+  }
+  .video-dialog[open]::backdrop {
+    animation: video-backdrop-in 360ms ease-out;
+  }
+}
+@keyframes video-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes video-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .hero-title-enter {
     --hero-enter-y: 12px;
@@ -346,6 +401,18 @@
 
   .hero-mark-enter {
     animation: hero-mark-enter 500ms var(--ease-out-expo) backwards;
+  }
+
+  .mark-enter-blur {
+    animation: mark-enter-blur 1.4s var(--ease-out-expo) backwards;
+  }
+
+  .nav-menu-enter {
+    animation: nav-menu-enter 280ms var(--ease-out-expo) backwards;
+  }
+
+  .content-header-enter {
+    animation: content-header-enter 1s var(--ease-out-expo) backwards;
   }
 
   @media (width >= 48rem) {
@@ -381,44 +448,65 @@
   }
 }
 
-/* ---------- Signals and loops ---------- */
-
-/* A light sweeping a card's rounded border: conic gradient clipped to a 1px ring. */
-@property --sweep {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-.sweep {
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  background: conic-gradient(
-    from var(--sweep),
-    transparent 0deg,
-    transparent 230deg,
-    color-mix(in oklab, var(--sweep-color, #a6ff00) 25%, transparent) 290deg,
-    var(--sweep-color, #a6ff00) 340deg,
-    transparent 360deg
-  );
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  animation: sweep 5.5s linear infinite;
-}
-
-@keyframes sweep {
-  to {
-    --sweep: 360deg;
+@keyframes mark-enter-blur {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+    filter: blur(16px);
   }
 }
+
+@keyframes nav-menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
+@keyframes content-header-enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wired-mark-replay {
+    --wire-draw-duration: 1200ms;
+  }
+
+  .wired-mark-replay > path {
+    animation: wired-mark-draw var(--wire-draw-duration) ease-in-out;
+  }
+
+  .wired-mark-replay > circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: wired-mark-terminal 500ms var(--ease-out-expo) calc(var(--wire-draw-duration) - 80ms)
+      backwards;
+  }
+
+  @keyframes wired-mark-draw {
+    from {
+      stroke-dasharray: 1 1;
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dasharray: 1 1;
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes wired-mark-terminal {
+    from {
+      opacity: 0;
+      transform: scale(0.45);
+    }
+  }
+}
+
+/* ---------- Loops ---------- */
 
 .marquee-track {
   animation: marquee 70s linear infinite;
@@ -430,27 +518,8 @@
   }
 }
 
-.led-blink {
-  animation: led 2.4s ease-in-out infinite;
-}
-
-@keyframes led {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sweep,
-  .marquee-track,
-  .led-blink {
+  .marquee-track {
     animation: none;
-  }
-  .sweep {
-    display: none;
   }
 }

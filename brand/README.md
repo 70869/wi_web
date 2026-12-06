@@ -1,7 +1,7 @@
 # wired-in brand assets
 
 Every promo card, social image and icon is defined once in [`spec.mjs`](spec.mjs) as plain data:
-rectangles, text runs, the Jack mark (a socket with a green lead plugged in) and a halftone dot field. The halftone is a frozen frame of
+rectangles, text runs, the wired-in mark (a rounded W with a green terminal) and a halftone dot field. The halftone is a frozen frame of
 the site's shader (`src/components/HalftoneField.tsx`), ported to JS.
 
 Two renderers read that spec:
@@ -30,7 +30,7 @@ site's own font files.
 | `public/og/legal.png`                                         | 1200×630   | `/privacy`, `/terms`, `/cookies`, `/dmca`                                        |
 | `public/og/yap.png`, `cleanup.png`                            | 1200×630   | Product cards. Referenced from the home page JSON-LD. Use them in release posts. |
 | `public/favicon.svg`, `public/favicon.ico`                    | 64 / 16+32 | Browser tabs                                                                     |
-| `public/icons/favicon-16.png`, `favicon-32.png`               | 16, 32     | Also packed into `favicon.ico`. 16px uses heavier strokes.                       |
+| `public/icons/favicon-16.png`, `favicon-32.png`               | 16, 32     | Also packed into `favicon.ico`. The 16px tile uses a larger mark.                |
 | `public/apple-touch-icon.png`                                 | 180        | iOS home screen. Full bleed, because iOS rounds it.                              |
 | `public/icons/icon-192.png`, `icon-512.png`                   | 192, 512   | Web manifest, `purpose: any`                                                     |
 | `public/icons/icon-maskable-192.png`, `icon-maskable-512.png` | 192, 512   | Web manifest, `purpose: maskable`. The mark sits inside the 80% safe zone.       |
@@ -43,6 +43,6 @@ site's own font files.
 ## Rules the designs follow
 
 - Copy always sits on a solid panel, never on the dots. Buttons are flat and solid.
-- Text contrast: ink on paper is 19.1:1, muted `#55554f` on paper is 6.98:1, `#a3a39c` on ink
-  is 7.8:1, and yap muted `#5a5a54` is 6.46:1. Signal green `#00ff88` is used only on ink, or as
+- Text contrast: ink on paper is 19.1:1, muted `#4d5853` on paper is 6.89:1, `#9aa5a0` on ink
+  is 7.79:1, and yap muted `#5a5a54` is 6.46:1. Signal green `#00ff88` is used only on ink, or as
   a non-text glow.

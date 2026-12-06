@@ -1,0 +1,5 @@
+The "Idle" animation in fbi.glb is retargeted from Idle_Loop in the Universal Animation
+Library (Standard) by Quaternius: https://quaternius.com/packs/universalanimationlibrary.html
+
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/

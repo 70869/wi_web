@@ -1,4 +1,4 @@
-import Lenis from "lenis";
+import type Lenis from "lenis";
 import { createContext, type MouseEvent, type ReactNode, use, useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { useMediaQuery } from "@/lib/media";
@@ -13,17 +13,25 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!smoothWheel) return;
-    const instance = new Lenis({
-      autoRaf: true,
-      // Snappier than Lenis' 0.1: the page catches up to the wheel sooner, so it feels
-      // attached to your hand instead of floating after it.
-      lerp: 0.14,
-      wheelMultiplier: 1,
-      smoothWheel: true,
-    });
-    setLenis(instance);
+    let active = true;
+    let instance: Lenis | null = null;
+    Promise.all([import("lenis"), import("lenis/dist/lenis.css")])
+      .then(([{ default: LenisCtor }]) => {
+        if (!active) return;
+        instance = new LenisCtor({
+          autoRaf: true,
+          // Snappier than Lenis' 0.1: the page catches up to the wheel sooner, so it feels
+          // attached to your hand instead of floating after it.
+          lerp: 0.14,
+          wheelMultiplier: 1,
+          smoothWheel: true,
+        });
+        setLenis(instance);
+      })
+      .catch(() => {});
     return () => {
-      instance.destroy();
+      active = false;
+      instance?.destroy();
       setLenis(null);
     };
   }, [smoothWheel]);

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 // @ts-expect-error -- plain JS spec shared with the Penpot plugin context
-import { designs } from "./spec.mjs";
+import { designs, faviconSvg } from "./spec.mjs";
 
 type Stroke = { color: string; width: number; cap?: string; dash?: boolean };
 type Node =
@@ -148,6 +148,11 @@ for (const d of selected) {
     }
     console.log(`${d.name} -> ${out}`);
   }
+}
+
+if (!filter || "public/favicon.svg".includes(filter)) {
+  await writeFile(join(root, "public/favicon.svg"), faviconSvg());
+  console.log("public/favicon.svg");
 }
 
 // favicon.ico (16 + 32) for browsers and crawlers that ask for /favicon.ico.

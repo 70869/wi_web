@@ -1,8 +1,10 @@
-import { m } from "motion/react";
-import type { ReactNode } from "react";
+import * as m from "motion/react-m";
+import { type ReactNode, type Ref, useRef } from "react";
 import { CopyAddress } from "@/components/CopyAddress";
+import { SceneBox } from "@/components/SceneBox";
 import { ButtonLink, DiscordIcon, Label, SectionLabel, TextLink } from "@/components/ui";
 import { discordSummary, useDiscordStatus } from "@/lib/discord";
+import { useNearViewport } from "@/lib/media";
 import { site } from "@/lib/site";
 
 const reveal = {
@@ -31,6 +33,8 @@ function ServerCard({
   address,
   facts,
   delay = 0,
+  ref,
+  className = "",
 }: {
   name: string;
   icon: string;
@@ -38,13 +42,16 @@ function ServerCard({
   address: ReactNode;
   facts: { term: string; value: string }[];
   delay?: number;
+  ref?: Ref<HTMLElement>;
+  className?: string;
 }) {
   return (
     <m.article
+      ref={ref}
       {...reveal}
       transition={{ duration: 0.9, delay, ease: [0.16, 1, 0.3, 1] }}
       aria-label={`${name} server`}
-      className="flex flex-col gap-8 rounded-[22px] bg-surface p-6 md:p-8"
+      className={`flex flex-col gap-8 rounded-[22px] bg-surface p-6 md:p-8 ${className}`}
     >
       <div className="flex items-start justify-between gap-4">
         <img
@@ -62,7 +69,7 @@ function ServerCard({
         </span>
       </div>
       <div className="flex flex-col gap-4">
-        <h3 className="text-[34px] font-bold leading-[0.95] tracking-[-0.045em] md:text-[44px]">
+        <h3 className="text-[34px] font-bold leading-[0.98] tracking-[-0.025em] md:text-[44px]">
           {name}
         </h3>
         {address}
@@ -82,9 +89,12 @@ function ServerCard({
 }
 
 function DiscordCard() {
-  const status = useDiscordStatus();
+  const cardRef = useRef<HTMLElement>(null);
+  const near = useNearViewport(cardRef, "600px 0px");
+  const status = useDiscordStatus(near);
   return (
     <m.article
+      ref={cardRef}
       {...reveal}
       transition={{ duration: 0.9, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
       aria-label="Community Discord"
@@ -110,7 +120,7 @@ function DiscordCard() {
           </span>
         )}
         <div className="flex flex-col gap-2">
-          <h3 className="text-[22px] font-bold leading-none tracking-[-0.04em] md:text-[26px]">
+          <h3 className="text-[22px] font-bold leading-none tracking-[-0.02em] md:text-[26px]">
             Server status lives in Discord.
           </h3>
           <p
@@ -132,13 +142,49 @@ function DiscordCard() {
         </div>
       </div>
       <ButtonLink
-        href={site.discord}
+        href="/#contact"
         variant="inverse"
         className="w-fit self-end dark:hover:bg-white dark:hover:text-black md:self-auto"
       >
-        Join the Discord <span aria-hidden="true">↗</span>
+        Get the invite <span aria-hidden="true">↓</span>
       </ButtonLink>
     </m.article>
+  );
+}
+
+/**
+ * The Minecraft card, with a creeper standing behind it (lib/creeperScene): the box sits at the
+ * card's top edge, mostly hidden behind the card, so only its head and shoulders show. Its
+ * height sets the creeper's scale (44 model pixels tall, with extra headroom and width for the
+ * voxel explosion); its bottom sits 14 model pixels below the card's top.
+ */
+function MinecraftCard() {
+  const cardRef = useRef<HTMLElement>(null);
+  return (
+    <div className="relative isolate">
+      <SceneBox
+        className="absolute right-[calc(12%-55px)] bottom-[calc(100%-84px)] z-0 h-[264px] w-[220px] md:right-[calc(12%-85px)] md:bottom-[calc(100%-98px)] md:h-[308px] md:w-[300px]"
+        load={({ box, canvas, onReady }) => {
+          const cover = cardRef.current;
+          if (!cover) return Promise.reject(new Error("servers: card not mounted"));
+          return import("@/lib/creeperScene").then(({ mountCreeperScene }) =>
+            mountCreeperScene({ box, canvas, cover, onReady }),
+          );
+        }}
+      />
+      <ServerCard
+        ref={cardRef}
+        className="relative z-10 h-full"
+        name="Minecraft"
+        icon="/assets/images/mcicon.svg"
+        status={{ label: "Community-hosted", tone: "ok" }}
+        address={<CopyAddress value={site.minecraft} label="Minecraft server" />}
+        facts={[
+          { term: "Version", value: "Listed in Discord" },
+          { term: "Access", value: "Details in Discord" },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -147,7 +193,7 @@ export function ServerSpec() {
     <section
       id="servers"
       aria-labelledby="servers-title"
-      className="mx-auto flex min-h-[100svh] max-w-[1280px] flex-col justify-center px-4 pt-28 pb-16 md:px-8 md:pt-32"
+      className="mx-auto flex min-h-[110svh] max-w-[1280px] flex-col justify-center px-4 pt-28 pb-24 md:px-8 md:pt-36 md:pb-32"
     >
       <SectionLabel n="04" className="text-muted">
         Community servers
@@ -155,7 +201,7 @@ export function ServerSpec() {
       <div className="mt-6 grid gap-6 md:grid-cols-[1fr_1fr] md:items-end">
         <h2
           id="servers-title"
-          className="text-[12vw] font-bold leading-[0.92] tracking-[-0.055em] md:text-[6vw] xl:text-[80px]"
+          className="text-[12vw] font-bold leading-[0.96] tracking-[-0.03em] md:text-[6vw] xl:text-[80px]"
         >
           A place to play.
         </h2>
@@ -167,18 +213,10 @@ export function ServerSpec() {
         </p>
       </div>
 
-      <div className="mt-14 grid gap-3 md:grid-cols-2">
+      <div className="mt-28 grid gap-3 md:mt-32 md:grid-cols-2">
+        <MinecraftCard />
         <ServerCard
-          name="Minecraft"
-          icon="/assets/images/mcicon.svg"
-          status={{ label: "Community-hosted", tone: "ok" }}
-          address={<CopyAddress value={site.minecraft} label="Minecraft server" />}
-          facts={[
-            { term: "Version", value: "Listed in Discord" },
-            { term: "Access", value: "Details in Discord" },
-          ]}
-        />
-        <ServerCard
+          className="relative z-10"
           name="Counter-Strike 2"
           icon="/assets/images/cs2.webp"
           status={{ label: "Maintenance", tone: "warn" }}

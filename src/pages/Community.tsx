@@ -13,8 +13,8 @@ export default function Community() {
         <p>
           lovetaps began in 2017 as a collective of CS:GO players who changed the way the community
           thinks about movement. In 2020 we opened servers to build the experience the community was
-          missing, and a Reddit post about flashboosting helped more players find us. By the time we
-          announced wired-in in 2023, our servers had 10,000 monthly players.
+          missing, and a Reddit post about flashboosting helped more players find us. They grew to
+          10,000 players a month. By the time we announced wired-in in 2023, the servers had closed.
         </p>
         <div className="flex flex-col items-start gap-3">
           <TextLink href={site.steam}>The original Steam group</TextLink>

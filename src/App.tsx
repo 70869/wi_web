@@ -1,10 +1,9 @@
-import { LazyMotion, MotionConfig } from "motion/react";
 import { Suspense, useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router";
 import { Footer } from "@/components/Footer";
 import { Nav } from "@/components/Nav";
-import { ScrollProgress } from "@/components/ScrollFx";
 import { ScrollManager } from "@/components/ScrollManager";
+import { ScrollProgress } from "@/components/ScrollProgress";
 import { headTags } from "@/lib/meta";
 import { SmoothScroll } from "@/lib/scroll";
 import { watchSystemTheme } from "@/lib/theme";
@@ -40,39 +39,31 @@ function HeadSync() {
   return null;
 }
 
-const loadMotionFeatures = () => import("@/lib/motionFeatures").then((mod) => mod.default);
-
 export function App() {
   useEffect(() => watchSystemTheme(), []);
 
   return (
-    // `m.*` components instead of the full `motion.*` bundle, with the animation features
-    // fetched after hydration rather than shipped up front.
-    <LazyMotion features={loadMotionFeatures} strict>
-      <MotionConfig reducedMotion="user">
-        <SmoothScroll>
-          <ScrollManager />
-          <HeadSync />
-          <a
-            href="#main-content"
-            className="fixed top-3 left-3 z-[60] -translate-y-24 rounded-full bg-ink px-4 py-2 text-[14px] font-medium text-paper focus:translate-y-0"
-          >
-            Skip to content
-          </a>
-          <ScrollProgress />
-          <Nav />
-          {/* Route chunks load lazily; the first one is preloaded before hydration (main.tsx). */}
-          <Suspense fallback={<main id="main-content" className="min-h-[100svh]" />}>
-            <Routes>
-              {pages.map(({ path, Component }) => (
-                <Route key={path} path={path} element={<Component />} />
-              ))}
-              <Route path="*" element={<notFound.Component />} />
-            </Routes>
-          </Suspense>
-          <Footer />
-        </SmoothScroll>
-      </MotionConfig>
-    </LazyMotion>
+    <SmoothScroll>
+      <ScrollManager />
+      <HeadSync />
+      <a
+        href="#main-content"
+        className="fixed top-3 left-3 z-[60] -translate-y-24 rounded-full bg-ink px-4 py-2 text-[14px] font-medium text-paper focus:translate-y-0"
+      >
+        Skip to content
+      </a>
+      <ScrollProgress />
+      <Nav />
+      {/* Route chunks load lazily; the first one is preloaded before hydration (main.tsx). */}
+      <Suspense fallback={<main id="main-content" className="min-h-[100svh]" />}>
+        <Routes>
+          {pages.map(({ path, Component }) => (
+            <Route key={path} path={path} element={<Component />} />
+          ))}
+          <Route path="*" element={<notFound.Component />} />
+        </Routes>
+      </Suspense>
+      <Footer />
+    </SmoothScroll>
   );
 }

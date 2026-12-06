@@ -1,5 +1,7 @@
-import { AnimatePresence, m } from "motion/react";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { WinButton, WindowButtons } from "./winUi";
 
 /*
  * A working miniature of cleanup: pick apps, review them, "uninstall"; sort Downloads with a
@@ -73,6 +75,14 @@ export function CleanupDemo() {
   const [organize, setOrganize] = useState<"list" | "preview" | "done">("list");
   const [history, setHistory] = useState<Entry[]>([]);
   const nextId = useRef(1);
+  const timers = useRef<number[]>([]);
+
+  const clearTimers = useCallback(() => {
+    for (const id of timers.current) window.clearTimeout(id);
+    timers.current = [];
+  }, []);
+
+  useEffect(() => clearTimers, [clearTimers]);
 
   const installed = APPS.filter((app) => !removed.has(app.id));
   const visible = installed.filter((app) =>
@@ -101,19 +111,22 @@ export function CleanupDemo() {
     const queue = picked.map((app) => app.id);
     const freed = pickedSize;
     setReviewing(false);
+    clearTimers();
     queue.forEach((id, i) => {
-      setTimeout(() => setRemoving(id), i * 420);
-      setTimeout(
-        () => {
-          setRemoved((current) => new Set(current).add(id));
-          setSelected((current) => {
-            const next = new Set(current);
-            next.delete(id);
-            return next;
-          });
-          if (i === queue.length - 1) setRemoving(null);
-        },
-        i * 420 + 380,
+      timers.current.push(window.setTimeout(() => setRemoving(id), i * 420));
+      timers.current.push(
+        window.setTimeout(
+          () => {
+            setRemoved((current) => new Set(current).add(id));
+            setSelected((current) => {
+              const next = new Set(current);
+              next.delete(id);
+              return next;
+            });
+            if (i === queue.length - 1) setRemoving(null);
+          },
+          i * 420 + 380,
+        ),
       );
     });
     log({
@@ -138,6 +151,7 @@ export function CleanupDemo() {
   };
 
   const reset = () => {
+    clearTimers();
     setView("apps");
     setQuery("");
     setSelected(new Set());
@@ -511,54 +525,6 @@ function Checkbox({
           </svg>
         )}
       </span>
-    </span>
-  );
-}
-
-export function WinButton({
-  accent = false,
-  disabled = false,
-  onClick,
-  children,
-}: {
-  accent?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-[4px] border px-3.5 text-[12.5px] font-medium transition-[background-color,opacity] disabled:cursor-not-allowed disabled:opacity-45 ${
-        accent
-          ? "border-transparent bg-(--w-accent) text-(--w-accent-ink) hover:brightness-110"
-          : "border-(--w-stroke) bg-(--w-button) hover:bg-(--w-hover)"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function WindowButtons() {
-  return (
-    <span aria-hidden="true" className="flex h-full text-(--w-text2)">
-      {["M4 8h8", "M4.5 4.5h7v7h-7z", "m4.5 4.5 7 7m0-7-7 7"].map((d) => (
-        <span key={d} className="flex h-full w-11 items-center justify-center">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            className="size-3"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1"
-          >
-            <path d={d} />
-          </svg>
-        </span>
-      ))}
     </span>
   );
 }

@@ -32,13 +32,27 @@ const manifest = JSON.parse(await readFile(join(dist, ".vite/manifest.json"), "u
 >;
 
 /**
- * The Latin subset of Inter sets every headline, including the hero (the LCP element). Without a
- * preload the browser only discovers it after the CSS has downloaded and parsed.
+ * Both primary fonts paint above the fold: Acumin Variable Concept sets every headline (the LCP
+ * element), and JetBrains Mono sets the nav/hero labels and AsciiField's glyph atlas. Preloading
+ * both prevents late font discovery and avoids redrawing the AsciiField atlas after fonts finish
+ * loading.
  */
-const criticalFonts = (await readdir(join(dist, "static")))
-  .filter((f) => /^inter-latin-wght-normal-.+\.woff2$/.test(f))
-  .map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/${f}">`);
-if (!criticalFonts.length) throw new Error("prerender: Inter Latin woff2 not found in dist/static");
+const staticFiles = await readdir(join(dist, "static"));
+const criticalFonts = staticFiles
+  .filter(
+    (f) =>
+      /^acumin-variable-concept-.+\.otf$/.test(f) ||
+      /^jetbrains-mono-latin-wght-normal-.+\.woff2$/.test(f),
+  )
+  .sort()
+  .map((f) => {
+    const type = f.endsWith(".otf") ? "font/otf" : "font/woff2";
+    return `<link rel="preload" as="font" type="${type}" crossorigin href="/static/${f}">`;
+  });
+if (criticalFonts.length < 2)
+  throw new Error(
+    "prerender: Acumin Variable Concept otf or JetBrains Mono Latin woff2 not found in dist/static",
+  );
 
 /** The route's lazy chunk and everything it imports, minus what index.html already loads. */
 function routePreloads(source: string) {

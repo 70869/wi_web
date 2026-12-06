@@ -10,13 +10,16 @@ export type DiscordStatus = {
 
 /*
  * Live counts from Discord's public invite endpoint (no token; CORS allows any origin).
- * One request per page load, shared by every component that asks. Any failure resolves to
- * null, and callers fall back to plain "Join the Discord" copy.
+ * One request per page load, shared by every component that asks. Transient failures clear
+ * the cached promise so a later visit can recover.
  */
-let pending: Promise<DiscordStatus | null> | null = null;
+let statusPending: Promise<DiscordStatus | null> | null = null;
 
-function load(): Promise<DiscordStatus | null> {
-  pending ??= fetch(`https://discord.com/api/v10/invites/${site.discordInvite}?with_counts=true`)
+function loadStatus(): Promise<DiscordStatus | null> {
+  statusPending ??= fetch(
+    `https://discord.com/api/v10/invites/${site.discordInvite}?with_counts=true`,
+    { signal: AbortSignal.timeout(5000) },
+  )
     .then((response) => (response.ok ? response.json() : null))
     .then((data) => {
       if (!data?.guild || typeof data.approximate_member_count !== "number") return null;
@@ -28,43 +31,67 @@ function load(): Promise<DiscordStatus | null> {
         icon: icon ? `https://cdn.discordapp.com/icons/${id}/${icon}.png?size=128` : null,
       };
     })
-    .catch(() => null);
-  return pending;
+    .catch(() => null)
+    .then((result) => {
+      if (!result) statusPending = null;
+      return result;
+    });
+  return statusPending;
 }
 
-export function useDiscordStatus() {
+export function useDiscordStatus(enabled = true) {
   const [status, setStatus] = useState<DiscordStatus | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
-    load().then((next) => {
+    loadStatus().then((next) => {
       if (live) setStatus(next);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
   return status;
 }
 
-export function useDiscordOnlineUsernames() {
-  const [usernames, setUsernames] = useState<string[]>([]);
+/** Someone online in the community server, from /api/discord-presence. */
+export type OnlineMember = { name: string; avatar: string };
+
+const isMember = (value: unknown): value is OnlineMember =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as OnlineMember).name === "string" &&
+  !!(value as OnlineMember).name &&
+  typeof (value as OnlineMember).avatar === "string" &&
+  (value as OnlineMember).avatar.startsWith("https://cdn.discordapp.com/");
+
+let presencePending: Promise<OnlineMember[] | null> | null = null;
+
+function loadOnlineMembers(): Promise<OnlineMember[] | null> {
+  presencePending ??= fetch("/api/discord-presence", { signal: AbortSignal.timeout(8000) })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => (Array.isArray(data?.members) ? data.members.filter(isMember) : null))
+    .catch(() => null)
+    .then((result) => {
+      if (!result) presencePending = null;
+      return result;
+    });
+  return presencePending;
+}
+
+export function useDiscordOnlineMembers(enabled = true) {
+  const [members, setMembers] = useState<OnlineMember[]>([]);
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/discord-presence", { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!controller.signal.aborted && Array.isArray(data?.usernames)) {
-          setUsernames(
-            data.usernames.filter(
-              (name: unknown): name is string => typeof name === "string" && !!name,
-            ),
-          );
-        }
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-  return usernames;
+    if (!enabled) return;
+    let live = true;
+    loadOnlineMembers().then((next) => {
+      if (live && next) setMembers(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [enabled]);
+  return members;
 }
 
 const plural = (n: number, word: string) =>

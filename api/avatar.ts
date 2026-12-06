@@ -13,14 +13,32 @@ const allowed = new Set(members.flatMap((member) => (member.discord ? [member.di
 export async function avatarResponse(url: URL, token: string | undefined): Promise<Response> {
   const id = url.searchParams.get("id") ?? "";
   if (!allowed.has(id)) return new Response("Unknown member", { status: 404 });
-  if (!token) return new Response("DISCORD_BOT_TOKEN is not set", { status: 503 });
+  if (!token) {
+    return new Response("DISCORD_BOT_TOKEN is not set", {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
 
-  const user = await fetch(`https://discord.com/api/v10/users/${id}`, {
-    headers: { Authorization: `Bot ${token}` },
-  });
+  let user: Response;
+  try {
+    user = await fetch(`https://discord.com/api/v10/users/${id}`, {
+      headers: { Authorization: `Bot ${token}` },
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {
+    console.warn("Discord avatar lookup timed out or failed");
+    return new Response("Discord lookup failed", {
+      status: 502,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
   if (!user.ok) {
     console.warn("Discord avatar lookup failed", user.status, user.headers.get("content-type"));
-    return new Response("Discord lookup failed", { status: 502 });
+    return new Response("Discord lookup failed", {
+      status: 502,
+      headers: { "Cache-Control": "no-store" },
+    });
   }
   const { avatar } = (await user.json()) as { avatar: string | null };
   const location = avatar

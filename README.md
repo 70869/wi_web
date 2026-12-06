@@ -36,7 +36,8 @@ bun run brand      # Re-render OG cards, icons and social images from brand/spec
 - `motion` for scroll storytelling, Lenis for smooth scrolling
 - A raw WebGL1 halftone shader (`src/components/HalftoneField.tsx`) with a
   colour variant per theme and surface, masked so copy never sits on the dots
-- `@fontsource-variable/inter` and `@fontsource-variable/jetbrains-mono`
+- Archivo Variable (a free, self-hosted stand-in for Acumin Variable Concept) and JetBrains Mono
+  Variable from Fontsource; the brand renderer (`brand/render.ts`) still sets its images in Inter
 - Vercel Web Analytics (production only, see `/privacy`)
 
 ```text

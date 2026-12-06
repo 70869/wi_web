@@ -2,10 +2,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { WinButton, WindowButtons } from "./CleanupDemo";
+import { WinButton, WindowButtons } from "./winUi";
 
 /*
  * A working miniature of yap: switch effects on and off, edit each one, drag the EQ bands.
@@ -82,7 +83,7 @@ function curve(key: Key, p: Params): string {
   return pts.join(" ");
 }
 
-export function YapDemo() {
+export function YapDemo({ active = true }: { active?: boolean }) {
   const [on, setOn] = useState<Record<Key, boolean>>({
     hp: true,
     gate: true,
@@ -102,14 +103,17 @@ export function YapDemo() {
   const outRef = useRef<HTMLSpanElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // Simulated voice → meters. Runs only while the demo is on screen.
+  // Simulated voice → meters. Runs only while this slide is active, visible, and the tab is live.
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || !active) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
     let raf = 0;
     let t = 0;
     let last = 0;
     let level = 0;
+    let visible = false;
     let shown = { in: 0, out: 0 };
     const frame = (now: number) => {
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
@@ -137,19 +141,24 @@ export function YapDemo() {
       if (outRef.current) outRef.current.style.transform = `scaleX(${shown.out})`;
       raf = requestAnimationFrame(frame);
     };
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const io = new IntersectionObserver(([entry]) => {
+    const sync = () => {
       cancelAnimationFrame(raf);
       raf = 0;
       last = 0;
-      if (entry.isIntersecting && !reduced) raf = requestAnimationFrame(frame);
+      if (visible && !document.hidden) raf = requestAnimationFrame(frame);
+    };
+    const io = new IntersectionObserver(([entry]) => {
+      visible = !!entry?.isIntersecting;
+      sync();
     });
     io.observe(root);
+    document.addEventListener("visibilitychange", sync);
     return () => {
       io.disconnect();
+      document.removeEventListener("visibilitychange", sync);
       cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [active]);
 
   const set = <K extends keyof Params>(key: K, value: Params[K]) =>
     setParams((p) => ({ ...p, [key]: value }));
@@ -367,6 +376,7 @@ function Graph({
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<number | null>(null);
   const transfer = effect === "gate" || effect === "comp" || effect === "lim";
+  const pathD = useMemo(() => curve(effect, params), [effect, params]);
 
   const toGraph = (event: ReactPointerEvent) => {
     const rect = svgRef.current?.getBoundingClientRect();
@@ -427,7 +437,7 @@ function Graph({
           />
         ))}
         <path
-          d={curve(effect, params)}
+          d={pathD}
           fill="none"
           style={{ stroke: "var(--w-curve)" }}
           strokeOpacity={active ? 1 : 0.3}

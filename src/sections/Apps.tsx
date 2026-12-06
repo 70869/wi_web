@@ -1,4 +1,4 @@
-import { m } from "motion/react";
+import * as m from "motion/react-m";
 import {
   type KeyboardEvent,
   lazy,
@@ -10,10 +10,10 @@ import {
   useState,
 } from "react";
 import { useLocation } from "react-router";
-import { Label } from "@/components/ui";
-import { DESKTOP_MEDIA, useMediaQuery } from "@/lib/media";
+import { ButtonLink, Label, TextLink } from "@/components/ui";
+import { DESKTOP_MEDIA, useMediaQuery, useNearViewport } from "@/lib/media";
 import { scrollToId, useLenis } from "@/lib/scroll";
-import { external, site } from "@/lib/site";
+import { site } from "@/lib/site";
 
 const CleanupDemo = lazy(() =>
   import("./apps/CleanupDemo").then(({ CleanupDemo }) => ({
@@ -23,9 +23,9 @@ const CleanupDemo = lazy(() =>
 const YapDemo = lazy(() => import("./apps/YapDemo").then(({ YapDemo }) => ({ default: YapDemo })));
 
 /*
- * One full-screen stage, one app at a time. Each slide wears its own app's site (cleanup's
- * slate and mint, yap's off-white and volt) around a working mini version of the app.
- * Switch with the tabs, the arrows, the keyboard or a swipe; the stage's colour follows.
+ * One stage, one app at a time, on the page's own paper and grid: the copy speaks in the
+ * site's voice, and each app's look lives in its working mini window. Switch with the tabs,
+ * the arrows, the keyboard or a swipe.
  */
 
 const apps = [
@@ -35,17 +35,16 @@ const apps = [
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-const appButton =
-  "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-(--a-btn) px-5 text-[14px] font-medium text-(--a-btn-ink) transition-colors duration-200 hover:bg-(--a-btn-hover) hover:text-(--a-btn-hover-ink) active:translate-y-px";
-const appLink =
-  "inline-flex h-11 items-center gap-1.5 px-2 text-[14px] font-medium underline decoration-current/30 underline-offset-4 transition-colors hover:decoration-current";
 const headline =
-  "text-[14vw] leading-[0.92] tracking-[-0.055em] md:text-[8vw] lg:text-[3.3vw] 2xl:text-[66px]";
+  "text-[12vw] font-bold leading-[0.95] tracking-[-0.035em] sm:text-[9vw] md:text-[6.2vw] lg:text-[3.9vw] xl:text-[52px]";
 
 export function Apps() {
   const [index, setIndex] = useState(0);
-  const showDemos = useMediaQuery(DESKTOP_MEDIA);
-  const active = apps[index];
+  const [visitedYap, setVisitedYap] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const desktop = useMediaQuery(DESKTOP_MEDIA);
+  const nearStage = useNearViewport(sectionRef, "600px 0px");
+  const showDemos = desktop && nearStage;
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const { hash } = useLocation();
@@ -56,12 +55,14 @@ export function Apps() {
     const target = apps.findIndex((app) => `#${app.key}` === hash);
     if (target === -1) return;
     setIndex(target);
+    if (target === 1) setVisitedYap(true);
     requestAnimationFrame(() => scrollToId(lenis, "apps"));
   }, [hash, lenis]);
 
   const go = (next: number, focus = false) => {
     const wrapped = (next + apps.length) % apps.length;
     setIndex(wrapped);
+    if (wrapped === 1) setVisitedYap(true);
     if (focus) tabRefs.current[wrapped]?.focus();
   };
 
@@ -94,12 +95,13 @@ export function Apps() {
   return (
     <section
       id="apps"
+      ref={sectionRef}
       aria-labelledby="apps-title"
-      className={`app-${active.key} app-surface relative flex flex-col overflow-x-clip md:min-h-[100svh]`}
+      className="relative flex flex-col overflow-x-clip bg-paper py-24 text-ink md:py-36"
     >
-      <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-4 px-5 pt-24 md:px-10 md:pt-28">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-4 px-4 md:px-8">
         <h2 id="apps-title">
-          <Label className="text-(--a-muted)">
+          <Label className="text-muted">
             02 <span aria-hidden="true">/</span> Apps
           </Label>
         </h2>
@@ -108,7 +110,7 @@ export function Apps() {
             role="tablist"
             aria-label="Apps"
             onKeyDown={onTabKey}
-            className="flex gap-1 rounded-full bg-(--a-ink)/[0.07] p-1"
+            className="flex gap-1 rounded-full border border-line p-1"
           >
             {apps.map((app, i) => (
               <button
@@ -123,10 +125,8 @@ export function Apps() {
                 aria-controls={`app-panel-${app.key}`}
                 tabIndex={i === index ? 0 : -1}
                 onClick={() => go(i)}
-                className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[14px] font-medium transition-colors duration-500 ${
-                  i === index
-                    ? "bg-(--a-ink) text-(--a-bg)"
-                    : "text-(--a-muted) hover:text-(--a-ink)"
+                className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[14px] font-medium transition-colors duration-300 ${
+                  i === index ? "bg-ink text-paper" : "text-muted hover:text-ink"
                 }`}
               >
                 <img
@@ -148,7 +148,7 @@ export function Apps() {
       </div>
 
       <div
-        className="flex flex-1 touch-pan-y overflow-hidden"
+        className="flex flex-1 touch-pan-y overflow-x-clip"
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => {
@@ -159,7 +159,7 @@ export function Apps() {
           className="flex w-full"
           initial={false}
           animate={{ x: `${-index * 100}%` }}
-          transition={{ duration: showDemos ? 0.85 : 0.35, ease: EASE }}
+          transition={{ duration: desktop ? 0.85 : 0.35, ease: EASE }}
         >
           {apps.map((app, i) => (
             <div
@@ -168,12 +168,12 @@ export function Apps() {
               role="tabpanel"
               aria-labelledby={`app-tab-${app.key}`}
               inert={i !== index}
-              className={`app-${app.key} app-surface flex w-full shrink-0`}
+              className={`app-${app.key} flex w-full shrink-0`}
             >
               {app.key === "cleanup" ? (
                 <CleanupSlide showDemo={showDemos} />
               ) : (
-                <YapSlide showDemo={showDemos} />
+                <YapSlide showDemo={showDemos && visitedYap} active={index === 1} />
               )}
             </div>
           ))}
@@ -185,15 +185,13 @@ export function Apps() {
 
 function Stage({ copy, demo }: { copy: ReactNode; demo: ReactNode }) {
   return (
-    <div className="mx-auto grid w-full max-w-[1680px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-5 py-10 md:px-10 md:py-12 lg:grid-cols-[minmax(0,0.68fr)_minmax(0,1.32fr)] lg:gap-14">
-      <div className="flex flex-col gap-6" style={{ fontFamily: "var(--a-font)" }}>
-        {copy}
-      </div>
+    <div className="mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)] items-center gap-12 px-4 pt-12 md:px-8 md:pt-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+      <div className="flex flex-col items-start gap-7">{copy}</div>
       <div className="hidden flex-col gap-3 md:flex">
-        <div className="h-[clamp(540px,calc(100svh-260px),720px)]">
+        <div className="h-[clamp(520px,calc(100svh-280px),680px)]">
           <Suspense fallback={null}>{demo}</Suspense>
         </div>
-        <Label className="text-(--a-muted)">
+        <Label className="text-muted">
           <span aria-hidden="true">“</span>Working demo, example data
           <span aria-hidden="true">”</span>
         </Label>
@@ -214,7 +212,7 @@ function ArrowButton({
       type="button"
       onClick={onClick}
       aria-label={`${direction === "next" ? "Next" : "Previous"} app`}
-      className="hidden size-11 cursor-pointer items-center justify-center rounded-full bg-(--a-ink)/[0.07] transition-colors duration-200 hover:bg-(--a-ink) hover:text-(--a-bg) sm:inline-flex"
+      className="hidden size-11 cursor-pointer items-center justify-center rounded-full border border-line transition-colors duration-200 hover:border-ink hover:bg-ink hover:text-paper sm:inline-flex"
     >
       <svg
         viewBox="0 0 24 24"
@@ -238,28 +236,52 @@ function AppHead({ icon, name, meta }: { icon: string; name: string; meta: React
         decoding="async"
         src={icon}
         alt=""
-        width={44}
-        height={44}
-        className="size-11"
+        width={36}
+        height={36}
+        className="size-9"
       />
       <div className="flex flex-col gap-1.5">
-        <span className="text-[20px] font-bold leading-none tracking-[-0.04em]">{name}</span>
-        <Label className="text-(--a-muted)">{meta}</Label>
+        <span className="text-[18px] font-bold leading-none tracking-[-0.02em]">{name}</span>
+        <Label className="text-muted">{meta}</Label>
       </div>
     </div>
   );
 }
 
-function Points({ items }: { items: { title: string; body: string; tone?: string }[] }) {
+/** Three quiet facts on a hairline, like the rest of the page. */
+function Points({ items }: { items: { title: string; body: string }[] }) {
   return (
-    <ul className="grid gap-4 border-t border-(--a-line) pt-5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+    <ul className="grid w-full gap-5 border-t border-line pt-6 sm:grid-cols-3">
       {items.map((item) => (
-        <li key={item.title} className="flex flex-col gap-1">
-          <span className={`text-[15px] font-semibold ${item.tone ?? ""}`}>{item.title}</span>
-          <span className="text-[14px] leading-[1.45] text-(--a-muted)">{item.body}</span>
+        <li key={item.title} className="flex flex-col gap-1.5">
+          <span className="text-[15px] font-semibold tracking-[-0.01em]">{item.title}</span>
+          <span className="text-[14px] leading-[1.5] text-muted">{item.body}</span>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The app's main link, and an optional quieter one beside it. */
+function Actions({
+  primary,
+  secondary,
+}: {
+  primary: { href: string; label: string };
+  secondary?: { href: string; label: string };
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <ButtonLink href={primary.href}>
+        {primary.label} <span aria-hidden="true">↗</span>
+        <span className="sr-only">(opens in a new tab)</span>
+      </ButtonLink>
+      {secondary && (
+        <TextLink href={secondary.href} className="text-[15px]">
+          {secondary.label}
+        </TextLink>
+      )}
+    </div>
   );
 }
 
@@ -278,41 +300,23 @@ function CleanupSlide({ showDemo }: { showDemo: boolean }) {
               </>
             }
           />
-          <h3 className={`${headline} font-semibold`}>
+          <h3 className={headline}>
             Less clutter.
             <br />
-            <span className="text-(--a-display)">More room.</span>
+            <span className="text-muted">More room.</span>
           </h3>
-          <p className="max-w-[38ch] text-[17px] leading-[1.5] text-(--a-muted) md:text-[18px]">
+          <p className="max-w-[36ch] text-[17px] leading-[1.55] text-muted">
             Remove apps and sort folders. See every change before it happens.
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <a href={site.cleanup.url} {...external} className={appButton}>
-              Get cleanup <span aria-hidden="true">↗</span>
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-            <a href={site.cleanup.repository} {...external} className={appLink}>
-              Source on GitHub
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          </div>
+          <Actions
+            primary={{ href: site.cleanup.url, label: "Get cleanup" }}
+            secondary={{ href: site.cleanup.repository, label: "Source on GitHub" }}
+          />
           <Points
             items={[
-              {
-                title: "Review",
-                body: "Each app leaves through its own uninstaller.",
-                tone: "text-(--a-tone-1)",
-              },
-              {
-                title: "Preview",
-                body: "See where every file goes first.",
-                tone: "text-(--a-tone-2)",
-              },
-              {
-                title: "Undo",
-                body: "Eligible file moves can be undone.",
-                tone: "text-(--a-tone-3)",
-              },
+              { title: "Review", body: "Each app leaves through its own uninstaller." },
+              { title: "Preview", body: "See where every file goes first." },
+              { title: "Undo", body: "Eligible file moves can be undone." },
             ]}
           />
         </>
@@ -322,7 +326,7 @@ function CleanupSlide({ showDemo }: { showDemo: boolean }) {
   );
 }
 
-function YapSlide({ showDemo }: { showDemo: boolean }) {
+function YapSlide({ showDemo, active }: { showDemo: boolean; active: boolean }) {
   return (
     <Stage
       copy={
@@ -336,21 +340,16 @@ function YapSlide({ showDemo }: { showDemo: boolean }) {
               </>
             }
           />
-          <h3 className={`${headline} font-bold`}>
+          <h3 className={headline}>
             Your microphone.
             <br />
-            Your chain.
+            <span className="text-muted">Your chain.</span>
           </h3>
-          <p className="max-w-[40ch] text-[17px] leading-[1.5] text-(--a-muted)">
+          <p className="max-w-[36ch] text-[17px] leading-[1.55] text-muted">
             A microphone processor for Windows 11. Chain effects and VST3 plugins, then send your
             voice to Discord, OBS or anything else.
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <a href={site.yap.url} {...external} className={appButton}>
-              Visit yap <span aria-hidden="true">↗</span>
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          </div>
+          <Actions primary={{ href: site.yap.url, label: "Visit yap" }} />
           <Points
             items={[
               { title: "Six built-ins", body: "High-pass, gate, EQ, compressor, gain, limiter." },
@@ -360,7 +359,7 @@ function YapSlide({ showDemo }: { showDemo: boolean }) {
           />
         </>
       }
-      demo={showDemo ? <YapDemo /> : null}
+      demo={showDemo ? <YapDemo active={active} /> : null}
     />
   );
 }

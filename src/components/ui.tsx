@@ -1,7 +1,16 @@
-import type { ComponentProps, ReactNode, SVGProps } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type SVGProps,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router";
 import { useSamePageJump } from "@/lib/scroll";
 import { external, site } from "@/lib/site";
+// @ts-expect-error -- plain JS spec shared with the Penpot plugin context
+import { WIRED_MARK } from "../../brand/spec.mjs";
 
 /** Tiny mono uppercase label, Teenage Engineering style. */
 export function Label({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -123,17 +132,71 @@ export function TextLink({
   );
 }
 
+/** The mark's green dot, as fractions of its box. */
+const WIRED_DOT = [
+  WIRED_MARK.terminal.cx / WIRED_MARK.width,
+  WIRED_MARK.terminal.cy / WIRED_MARK.height,
+] as const;
+
 /**
- * The wired-in mark, "Jack": a socket in currentColor with a signal-green lead plugged into it.
- * The gap around the lead is cut out of the socket, so the mark sits cleanly on any background.
- * Geometry matches brand/spec.mjs and the Penpot file (100×100 box, cropped to 2 19 90 62).
+ * The wired-in mark, with a replayable wire and signal-green terminal. `intro` also draws it
+ * on first paint (it ships in the prerendered HTML), in step with a CSS entrance around it;
+ * `onIntroEnd` then gets where the green dot sits, as fractions of the mark's box, once it has
+ * landed (at once if there is no animation).
  */
-export function WiredMark({ className = "", ...props }: SVGProps<SVGSVGElement>) {
+export function WiredMark({
+  className = "",
+  intro = false,
+  onIntroEnd,
+}: {
+  className?: string;
+  intro?: boolean;
+  onIntroEnd?: (dot: readonly [number, number]) => void;
+}) {
+  const [replay, setReplay] = useState(intro ? 1 : 0);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the intro plays once, on mount
+  useEffect(() => {
+    const dot = svgRef.current?.querySelector("circle");
+    if (!intro || !onIntroEnd || !dot) return;
+    let live = true;
+    // A click mid-intro cancels it (rejecting `finished`); report all the same.
+    const done = () => {
+      if (live) onIntroEnd(WIRED_DOT);
+    };
+    Promise.all(dot.getAnimations().map((animation) => animation.finished)).then(done, done);
+    return () => {
+      live = false;
+    };
+  }, []);
+
   return (
-    <svg viewBox="2 19 90 62" fill="none" aria-hidden="true" className={className} {...props}>
-      <path d="M34.78 40A29 29 0 1 1 34.78 60H58A10 10 0 0 0 58 40Z" fill="currentColor" />
-      <path d="M10 50H58" stroke="var(--color-signal)" strokeWidth="13" strokeLinecap="round" />
-    </svg>
+    <button
+      type="button"
+      aria-label="Animate wired-in logo"
+      className={`block cursor-pointer ${className}`}
+      onClick={() => setReplay((count) => count + 1)}
+    >
+      <svg
+        key={replay}
+        ref={svgRef}
+        viewBox={`0 0 ${WIRED_MARK.width} ${WIRED_MARK.height}`}
+        fill="none"
+        aria-hidden="true"
+        className={`block h-auto w-full${replay ? " wired-mark-replay" : ""}`}
+      >
+        <path
+          d={WIRED_MARK.wire}
+          pathLength={1}
+          stroke="currentColor"
+          strokeWidth={WIRED_MARK.stroke}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle {...WIRED_MARK.terminal} fill="var(--color-signal)" />
+      </svg>
+    </button>
   );
 }
 
@@ -171,7 +234,7 @@ export function HomeLink({ children, className = "", ...rest }: Omit<ComponentPr
   );
 }
 
-/** The “wired-in” wordmark: Inter Bold, tight tracking. Pair it with WiredMark for the lockup. */
+/** The “wired-in” wordmark. Pair it with WiredMark for the lockup. */
 export function Wordmark({ className = "" }: { className?: string }) {
   return <span className={className}>wired-in</span>;
 }

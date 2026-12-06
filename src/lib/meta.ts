@@ -31,6 +31,8 @@ export function headTags(page: PageRoute, { indexable = true } = {}): HeadTag[] 
       ? [{ tag: "link", rel: "canonical", href: url } as const]
       : [meta("name", "robots", "noindex")]),
     meta("property", "og:type", "website"),
+    meta("property", "og:site_name", site.name),
+    meta("property", "og:locale", "en_US"),
     meta("property", "og:title", page.title),
     meta("property", "og:description", page.description),
     meta("property", "og:url", url),

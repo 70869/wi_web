@@ -1,10 +1,9 @@
-import { AnimatePresence, m, useMotionValueEvent, useScroll } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useSamePageJump } from "@/lib/scroll";
 import { navigation } from "@/lib/site";
 import { ThemeSwitch } from "./ThemeSwitch";
-import { HomeLink, WiredMark, Wordmark } from "./ui";
+import { HomeLink, Wordmark } from "./ui";
 
 const sectionIds = navigation.map((item) => item.href.split("#")[1]);
 
@@ -39,7 +38,7 @@ function useActiveSection(enabled: boolean) {
     };
     measure();
     window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
+    window.addEventListener("resize", schedule, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", schedule);
@@ -52,13 +51,14 @@ function useActiveSection(enabled: boolean) {
 
 export function Nav() {
   const { pathname } = useLocation();
-  const { scrollY } = useScroll();
   const [hidden, setHidden] = useState(false);
   const active = useActiveSection(pathname === "/");
   const jump = useSamePageJump();
   const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
   const [pill, setPill] = useState<{ x: number; width: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpenRef = useRef(false);
+  menuOpenRef.current = menuOpen;
   const menuId = useId();
   const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -89,11 +89,25 @@ export function Nav() {
   }, [menuOpen]);
 
   // Hide after 240px when scrolling down, return as soon as the visitor scrolls up.
-  useMotionValueEvent(scrollY, "change", (y) => {
-    const previous = scrollY.getPrevious() ?? 0;
-    const next = y > previous && y > 240 && !menuOpen;
-    setHidden((current) => (current === next ? current : next));
-  });
+  useEffect(() => {
+    let previous = window.scrollY;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const next = y > previous && y > 240 && !menuOpenRef.current;
+      previous = y;
+      setHidden((current) => (current === next ? current : next));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
 
   // Measure the active <li> so the accent pill can slide behind it.
   useIsoLayoutEffect(() => {
@@ -103,37 +117,35 @@ export function Nav() {
   }, [active]);
 
   return (
-    <m.header
+    <header
       ref={headerRef}
-      initial={false}
-      animate={{ y: hidden ? "-150%" : "0%" }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       onFocusCapture={() => setHidden(false)}
-      className="fixed inset-x-0 top-3 z-50 px-3 md:top-4"
+      className={`fixed inset-x-0 top-3 z-50 px-3 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] md:top-4 ${
+        hidden ? "-translate-y-[150%]" : "translate-y-0"
+      }`}
     >
       <nav
         aria-label="Main"
-        className="relative mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 rounded-full border border-line bg-paper/75 pr-[7px] pl-6 backdrop-blur-xl backdrop-saturate-150"
+        className="relative mx-auto flex h-14 max-w-[1120px] items-center justify-between gap-3 rounded-full border border-line bg-paper/75 pr-[7px] pl-5 backdrop-blur-xl backdrop-saturate-150"
       >
         <HomeLink
-          className="flex items-center gap-2 text-[19px] font-bold tracking-[-0.045em]"
+          className="flex items-center text-[23px] font-bold tracking-[-0.02em]"
           aria-label="wired-in, home"
         >
-          <WiredMark className="h-[0.95em] w-auto" />
           <Wordmark />
         </HomeLink>
 
         {/* Centred on the bar itself, not between the logo and the buttons. */}
         <ul className="absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 md:flex">
-          {pill && (
-            <m.span
-              aria-hidden="true"
-              className="absolute top-0 left-0 h-full rounded-full bg-accent"
-              initial={{ x: pill.x, width: pill.width, opacity: 0 }}
-              animate={{ x: pill.x, width: pill.width, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 420, damping: 36 }}
-            />
-          )}
+          <li
+            aria-hidden="true"
+            style={{
+              transform: `translate3d(${pill?.x ?? 0}px, 0, 0)`,
+              width: pill ? `${pill.width}px` : 0,
+              opacity: pill ? 1 : 0,
+            }}
+            className="pointer-events-none absolute top-0 left-0 h-full rounded-full bg-accent transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+          />
           {navigation.map((item, i) => {
             const isActive = active === sectionIds[i];
             return (
@@ -191,56 +203,50 @@ export function Nav() {
       </nav>
 
       {/* Phone menu: drops out of the bar */}
-      <AnimatePresence>
-        {menuOpen && (
-          <m.div
-            id={menuId}
-            initial={{ opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto mt-2 max-w-[1120px] origin-top overflow-hidden rounded-[28px] border border-line bg-paper/90 p-2 backdrop-blur-xl backdrop-saturate-150 md:hidden"
-          >
-            <nav aria-label="Sections">
-              <ul className="flex flex-col">
-                {navigation.map((item, i) => {
-                  const isActive = active === sectionIds[i];
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        to={item.href}
-                        onClick={(event) => {
-                          jump(item.href)(event);
-                          setMenuOpen(false);
-                        }}
-                        aria-current={isActive ? "location" : undefined}
-                        className={`flex items-center justify-between rounded-[20px] px-4 py-3.5 text-[22px] font-semibold tracking-[-0.03em] transition-colors ${
-                          isActive ? "bg-accent text-black" : "text-ink active:bg-ink/5"
-                        }`}
-                      >
-                        {item.label}
-                        <span className="font-mono text-[11px] font-normal tracking-[0.14em] opacity-60">
-                          0{i + 1}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-              <Link
-                to="/#contact"
-                onClick={(event) => {
-                  jump("/#contact")(event);
-                  setMenuOpen(false);
-                }}
-                className="mt-2 flex h-12 items-center justify-center rounded-full bg-[#0a0a0a] text-[15px] font-semibold text-[#f7f7f2] dark:bg-accent dark:text-black"
-              >
-                Contact
-              </Link>
-            </nav>
-          </m.div>
-        )}
-      </AnimatePresence>
-    </m.header>
+      {menuOpen && (
+        <div
+          id={menuId}
+          className="nav-menu-enter mx-auto mt-2 max-w-[1120px] origin-top overflow-hidden rounded-[28px] border border-line bg-paper/90 p-2 backdrop-blur-xl backdrop-saturate-150 md:hidden"
+        >
+          <nav aria-label="Sections">
+            <ul className="flex flex-col">
+              {navigation.map((item, i) => {
+                const isActive = active === sectionIds[i];
+                return (
+                  <li key={item.href}>
+                    <Link
+                      to={item.href}
+                      onClick={(event) => {
+                        jump(item.href)(event);
+                        setMenuOpen(false);
+                      }}
+                      aria-current={isActive ? "location" : undefined}
+                      className={`flex items-center justify-between rounded-[20px] px-4 py-3.5 text-[22px] font-semibold tracking-[-0.015em] transition-colors ${
+                        isActive ? "bg-accent text-black" : "text-ink active:bg-ink/5"
+                      }`}
+                    >
+                      {item.label}
+                      <span className="font-mono text-[11px] font-normal tracking-[0.14em] opacity-60">
+                        0{i + 1}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <Link
+              to="/#contact"
+              onClick={(event) => {
+                jump("/#contact")(event);
+                setMenuOpen(false);
+              }}
+              className="mt-2 flex h-12 items-center justify-center rounded-full bg-[#0a0a0a] text-[15px] font-semibold text-[#f7f7f2] dark:bg-accent dark:text-black"
+            >
+              Contact
+            </Link>
+          </nav>
+        </div>
+      )}
+    </header>
   );
 }

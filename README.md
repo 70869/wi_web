@@ -9,7 +9,7 @@ Live at https://wiredin.dev.
 
 ## Develop
 
-Use Bun 1.3+.
+Use Bun 1.4+ (older versions cannot read `bun.lock`).
 
 ```sh
 bun install --frozen-lockfile
@@ -34,8 +34,9 @@ bun run brand      # Re-render OG cards, icons and social images from brand/spec
   `404.html` and `sitemap.xml`. The client hydrates only markup rendered for the
   current URL (`data-route` on `#root`).
 - `motion` for scroll storytelling, Lenis for smooth scrolling
-- A raw WebGL1 halftone shader (`src/components/HalftoneField.tsx`) with a
-  colour variant per theme and surface, masked so copy never sits on the dots
+- A character-grid field (`src/components/AsciiField.tsx`) behind the hero and contact copy
+- three.js for the decorative scenes: the story agent, the creeper and the contact stage
+  (`src/lib/*Scene.ts`), each loaded by `SceneBox` only once the visitor scrolls near it
 - Archivo Variable (a free, self-hosted stand-in for Acumin Variable Concept) and JetBrains Mono
   Variable from Fontsource; the brand renderer (`brand/render.ts`) still sets its images in Inter
 - Vercel Web Analytics (production only, see `/privacy`)
@@ -73,7 +74,13 @@ Vercel builds with `vercel.json`: `framework: null`, `bun install --frozen-lockf
 the old Next.js preset in its dashboard settings, `vercel.json` overrides it. Hashed build output
 lives in `/static/` and is cached as immutable.
 
-The contact animation's online usernames use `DISCORD_BOT_TOKEN` on the server. Add
+`DISCORD_BOT_TOKEN` is read only by the two server functions: `api/avatar.ts` (the roster's
+pictures) and `api/discord-presence.ts` (the contact animation's online usernames). Store it in
+Vercel as a **Sensitive** variable for Production, never with a `VITE_` prefix and never in the
+repo; a changed value only takes effect on the next deployment. If `/api/avatar` answers 503 the
+variable is missing; 502 with "DISCORD_BOT_TOKEN was rejected" in the logs means it was reset.
+
+For the usernames, add
 that bot to the community Discord and enable **Presence Intent** on its Bot page
 in the Discord Developer Portal. The website caches the online usernames of
 human members for up to 10 minutes.

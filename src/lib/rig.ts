@@ -1,4 +1,4 @@
-import type { Bone, Material, Mesh, Object3D, Texture, WebGLRenderer } from "three";
+import type { Bone, Camera, Material, Mesh, Object3D, Texture, WebGLRenderer } from "three";
 import { Quaternion, Vector3 } from "three";
 
 /**
@@ -34,6 +34,24 @@ export const smoothstep = (a: number, b: number, v: number) => {
 export const damp = (from: number, to: number, rate: number, dt: number) =>
   from + (to - from) * (1 - Math.exp(-rate * dt));
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * Idle gaze: rests on a spot for a moment, then flicks to another, the way eyes do. Every other
+ * glance or so comes back to centre. Feed `goal` to a damped look; it only picks targets.
+ */
+export function makeWander(yaw: number, pitch: number) {
+  const goal = { yaw: 0, pitch: 0 };
+  let until = 0;
+  return (t: number) => {
+    if (t >= until) {
+      const home = Math.random() < 0.45;
+      goal.yaw = home ? 0 : (Math.random() * 2 - 1) * yaw;
+      goal.pitch = home ? 0 : (Math.random() * 2 - 1) * pitch;
+      until = t + (home ? 1.4 : 0.7) + Math.random() * 1.6;
+    }
+    return goal;
+  };
+}
 
 const _qParent = new Quaternion();
 const _axis = new Vector3();
@@ -118,6 +136,38 @@ export function loopWhileVisible(
     io.disconnect();
     document.removeEventListener("visibilitychange", sync);
   };
+}
+
+export const nextFrame = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+/**
+ * Gets a scene ready for its first draw without a hitch: shaders compile off the main thread
+ * where the browser can (KHR_parallel_shader_compile), then textures upload one per frame.
+ * Drawing cold does all of it in one long task, right as the visitor is scrolling. Covers
+ * hidden objects too, so showing one later doesn't stall either. Stops as soon as `cancelled`
+ * says so: uploading after the scene is disposed would leak what it just freed.
+ */
+export async function warmUp(
+  renderer: WebGLRenderer,
+  scene: Object3D,
+  camera: Camera,
+  cancelled: () => boolean,
+) {
+  await renderer.compileAsync(scene, camera);
+  const textures = new Set<Texture>();
+  scene.traverse((o) => {
+    const { material } = o as Mesh;
+    if (!material) return;
+    for (const m of Array.isArray(material) ? material : [material]) {
+      for (const v of Object.values(m)) if ((v as Texture)?.isTexture) textures.add(v as Texture);
+    }
+  });
+  for (const texture of textures) {
+    if (cancelled()) return;
+    renderer.initTexture(texture);
+    await nextFrame();
+  }
 }
 
 /** Frees every geometry, material and texture under `root`. */

@@ -18,6 +18,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
   aimSegment,
+  clamp,
   damp,
   disposeObject,
   disposeScene,
@@ -26,6 +27,7 @@ import {
   rotateWorldVec,
   smoothstep,
   spring,
+  warmUp,
 } from "@/lib/rig";
 import { subscribeTheme } from "@/lib/theme";
 
@@ -67,6 +69,16 @@ const SPINE_WEIGHTS = [0.3, 0.25, 0.25, 0.2];
 
 /** Pointer counts as "active" for this long after it last moved; then he goes back to reading. */
 const POINTER_IDLE_MS = 2500;
+/**
+ * Idle, he reads: a few stops along each line of the headline, then a look at you before he
+ * starts over. Seconds per stop, for that look, and stops per line.
+ */
+const READ_STOP = 0.42;
+const READ_GLANCE = 1.7;
+const READ_STOPS = 4;
+/** How much a fast scroll jolts him (m/s² of shove per px/s), and the most it can. */
+const SCROLL_JOLT = 0.0007;
+const SCROLL_JOLT_MAX = 2.4;
 /** Look limits relative to the body (radians). */
 const MAX_YAW = 1.1;
 const MIN_PITCH = -0.45;
@@ -262,10 +274,15 @@ export function mountPeekScene({
           rotateWorldAxis(bone(`${side}_${name}`), knuckle, FINGER_CURL * sign);
         rotateWorldAxis(bone(`${side}_Finger01`), knuckle, FINGER_CURL * 0.5 * sign);
       }
-      rig = next;
-      pose(0, 0);
-      renderer.render(scene, camera);
-      onReady();
+      warmUp(renderer, scene, camera, () => disposed)
+        .catch(() => {})
+        .then(() => {
+          if (disposed) return;
+          rig = next;
+          pose(0, 0);
+          renderer.render(scene, camera);
+          onReady();
+        });
     },
     undefined,
     () => {
@@ -433,6 +450,13 @@ export function mountPeekScene({
   let lookPitch = 0;
   let hovering = "";
 
+  /** Where the headline was last frame, for the scroll jolt; null after a pause. */
+  let lastTop: number | null = null;
+  const _jolt = new Vector3();
+  /** Which stop he is reading, and when he moves on. */
+  let readAt = 0;
+  let readUntil = 0;
+
   const raycaster = new Raycaster();
   const lookPlane = new Plane(new Vector3(0, 0, 1), -0.8); // z = 0.8, between him and the camera
   const ndc = new Vector2();
@@ -475,9 +499,20 @@ export function mountPeekScene({
       peek = want;
       peekVel = 0;
     } else {
-      const step = Math.min(dt, 1 / 30);
-      peekVel += (SPRING_K * (want - peek) - SPRING_C * peekVel) * step;
-      peek += peekVel * step;
+      // Sub-stepped, so he moves the same at 30 and 144 Hz.
+      const n = Math.ceil(dt * 240);
+      for (let i = 0; i < n; i++) {
+        peekVel += (SPRING_K * (want - peek) - SPRING_C * peekVel) * (dt / n);
+        peek += peekVel * (dt / n);
+      }
+      // Scrolling jolts him: he lags behind the page, then catches up.
+      if (dt && headlineRect) {
+        const speed = lastTop === null ? 0 : (headlineRect.top - lastTop) / dt;
+        const jolt = clamp(speed * SCROLL_JOLT, -SCROLL_JOLT_MAX, SCROLL_JOLT_MAX) * dt;
+        shove.kick(_jolt.set(0, jolt, 0));
+        headRot.kick(_jolt.set(jolt * -2.5, 0, 0));
+      }
+      lastTop = dt ? (headlineRect?.top ?? null) : null;
     }
 
     for (let i = queued.length - 1; i >= 0; i--) {
@@ -554,13 +589,21 @@ export function mountPeekScene({
     let aimed = false;
     if (pointerLive) aimed = !!screenToWorld(pointer.x, pointer.y, rect, target);
     if (!aimed && headlineRect) {
-      const scan = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 0.45);
-      aimed = !!screenToWorld(
-        headlineRect.left + headlineRect.width * (0.12 + 0.4 * scan),
-        headlineRect.top + headlineRect.height * 0.42,
-        rect,
-        target,
-      );
+      const lines = headline?.children ?? [];
+      const stops = lines.length * READ_STOPS;
+      if (!reduced && time >= readUntil) {
+        readAt = (readAt + 1) % (stops + 1);
+        readUntil = time + (readAt === stops ? READ_GLANCE : READ_STOP) + Math.random() * 0.2;
+      }
+      const line = reduced ? headline : lines[Math.floor(readAt / READ_STOPS)];
+      if (line) {
+        const r = line === headline ? headlineRect : line.getBoundingClientRect();
+        const along = reduced ? 0.4 : (readAt % READ_STOPS) / (READ_STOPS - 1);
+        aimed = !!screenToWorld(r.left + r.width * along, r.top + r.height * 0.5, rect, target);
+      } else {
+        target.copy(camera.position);
+        aimed = true;
+      }
     }
 
     let yawGoal = 0;
@@ -573,7 +616,7 @@ export function mountPeekScene({
       yawGoal = Math.max(-MAX_YAW, Math.min(MAX_YAW, yawGoal));
       pitchGoal = Math.max(MIN_PITCH, Math.min(MAX_PITCH, pitchGoal));
     }
-    const rate = pointerLive ? 9 : 3.5;
+    const rate = pointerLive ? 9 : 5;
     lookYaw = dt ? damp(lookYaw, yawGoal, rate, dt) : yawGoal;
     lookPitch = dt ? damp(lookPitch, pitchGoal, rate, dt) : pitchGoal;
 
@@ -631,6 +674,8 @@ export function mountPeekScene({
   const stopLoop = loopWhileVisible(
     box,
     (t, dt) => {
+      // Set once warm-up is done; drawing sooner would compile everything on the spot.
+      if (!rig) return;
       pose(t, dt);
       renderer.render(scene, camera);
     },

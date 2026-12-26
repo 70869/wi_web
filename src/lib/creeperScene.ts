@@ -16,13 +16,23 @@ import {
 } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { clamp, damp, disposeObject, disposeScene, loopWhileVisible, smoothstep } from "@/lib/rig";
+import {
+  clamp,
+  damp,
+  disposeObject,
+  disposeScene,
+  loopWhileVisible,
+  makeWander,
+  smoothstep,
+  warmUp,
+} from "@/lib/rig";
 
 /**
  * A creeper standing behind the Minecraft server card, head and shoulders over its top edge.
- * It rises into view with the card, follows the pointer with its head the way mobs do, perks
- * up on hover, and clicking (or tapping) lights its fuse: it smoothly glows and swells before
- * bursting into 3D voxel smoke and creeper chunks, then rises back behind the card.
+ * It rises into view with the card, follows the pointer with its head the way mobs do (its body
+ * catches up after), perks up on hover, and clicking (or tapping) lights its fuse: it smoothly
+ * glows and swells before bursting into 3D voxel smoke and creeper chunks that bounce off the
+ * card, then rises back behind it. As in the game, backing the mouse away in time defuses it.
  *
  * World units are the model's own pixels (it's 26 tall); the orthographic camera maps them
  * evenly onto the box, so the box's CSS size sets how big it is.
@@ -42,6 +52,14 @@ const CAM_PITCH = 0.2;
 const FUSE_S = 1.15;
 const EXPLODE_S = 1.35;
 const HIDE_S = 1.0;
+/** Past this share of the fuse there is no backing out. */
+const FUSE_COMMIT = 0.7;
+/** Backing the mouse this many head-widths away before then defuses it. */
+const DEFUSE_DISTANCE = 3.2;
+/** How far it looks to either side of the camera (radians). */
+const MAX_TURN = 0.95;
+/** How far the body turns after the head (radians either side of BODY_YAW). */
+const BODY_FOLLOW = 0.5;
 const POINTER_IDLE_MS = 2500;
 
 const SPARK_COLORS = [0xd4d4cc, 0x9a9a92, 0xa6ff00, 0x78c850] as const;
@@ -63,6 +81,8 @@ type Particle = {
   rvx: number;
   rvy: number;
   rvz: number;
+  /** Debris only: whether it has already bounced off the card. */
+  bounced?: boolean;
 };
 
 export type CreeperSceneOptions = {
@@ -184,6 +204,10 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
   let legs: Object3D[] = [];
   const materials: MeshLambertMaterial[] = [];
 
+  /** Nothing draws until the shaders and textures are in (see warmUp). */
+  let warm = false;
+  const wander = makeWander(0.75, 0.16);
+
   /** px per model pixel. */
   let s = 7;
   /** The card's top edge, in world units above the creeper's feet. */
@@ -237,8 +261,14 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
       legs = ["leg0", "leg1", "leg2", "leg3"].flatMap((n) => model.getObjectByName(n) ?? []);
       layout();
       rise.position.y = hiddenY();
-      frame(0, 0);
-      onReady();
+      warmUp(renderer, scene, camera, () => disposed)
+        .catch(() => {})
+        .then(() => {
+          if (disposed) return;
+          warm = true;
+          frame(0, 0);
+          onReady();
+        });
     },
     undefined,
     () => {},
@@ -255,7 +285,12 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
     pointer.at = performance.now();
   };
   const onClick = (e: MouseEvent) => {
-    if (visible && !reduced && state === "idle" && overHead(e.clientX, e.clientY)) ignite();
+    if (visible && !reduced && state === "idle" && overHead(e.clientX, e.clientY)) {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      // Only a mouse can back away: a tap leaves no pointer behind to follow.
+      ignite((e as PointerEvent).pointerType === "mouse");
+    }
   };
   addEventListener("pointermove", onMove, { passive: true });
   addEventListener("click", onClick);
@@ -340,8 +375,9 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
       const angle = (i / debris.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
       const speedH = 8 + Math.random() * 14;
       p.active = true;
+      p.bounced = false;
       p.age = 0;
-      p.life = 0.75 + Math.random() * 0.55;
+      p.life = 0.85 + Math.random() * 0.45;
       p.size = 1.1 + Math.random() * 0.9;
       p.vx = Math.cos(angle) * speedH;
       p.vy = 22 + Math.random() * 20;
@@ -434,6 +470,16 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
       p.mesh.position.x += p.vx * dt;
       p.mesh.position.y += p.vy * dt;
       p.mesh.position.z += p.vz * dt;
+      // The card's top edge is solid the first time a chunk comes down on it.
+      const rest = coverTop + p.size / 2;
+      if (!p.bounced && p.vy < 0 && p.mesh.position.y < rest) {
+        p.bounced = true;
+        p.mesh.position.y = rest;
+        p.vy *= -0.38;
+        p.vx *= 0.6;
+        p.rvx *= -0.5;
+        p.rvz *= -0.5;
+      }
       if (p.age >= p.life || (p.vy < 0 && p.mesh.position.y < coverTop - 4)) {
         p.active = false;
         p.mesh.visible = false;
@@ -455,6 +501,9 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
   let peek = 0;
   let peekVel = 0;
   let fuseAge = 0;
+  let canDefuse = false;
+  let defusing = false;
+  let bodyYaw = BODY_YAW;
   let explodeAge = 0;
   let hiddenAge = 0;
   let sparkTimer = 0;
@@ -471,16 +520,26 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
     cursorHost.style.cursor = active ? "pointer" : "";
   }
 
-  function ignite() {
+  /** The blast knocks the card. `translate` is its own property, so Motion's transform is safe. */
+  function bumpCard() {
+    cover.animate(
+      { translate: ["0 0", "0 9px", "0 -4px", "0 1.5px", "0 0"] },
+      { duration: 520, easing: "ease-out" },
+    );
+  }
+
+  function ignite(mouse: boolean) {
     if (state !== "idle") return;
     state = "fuse";
+    canDefuse = mouse;
+    defusing = false;
     fuseAge = 0;
     sparkTimer = 0;
     setPointerCursor(false);
   }
 
   function frame(t: number, dt: number) {
-    if (!head) return;
+    if (!head || !warm) return;
     const now = performance.now();
     const boxRect = box.getBoundingClientRect();
     const card = cover.getBoundingClientRect();
@@ -511,9 +570,20 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
     let anticipation = 0;
     if (dt) {
       if (state === "fuse") {
-        fuseAge += dt;
+        if (canDefuse && !defusing && fuseAge < FUSE_S * FUSE_COMMIT) {
+          const h = headOnScreen(boxRect);
+          defusing =
+            !!h && Math.hypot(pointer.x - h.x, pointer.y - h.y) > h.r * 2 * DEFUSE_DISTANCE;
+        }
+        // Defusing runs the fuse back down, a little faster than it burned.
+        fuseAge += defusing ? -1.6 * dt : dt;
         sparkTimer -= dt;
-        if (sparkTimer <= 0) {
+        if (defusing) {
+          if (fuseAge <= 0) {
+            state = "idle";
+            fuseAge = 0;
+          }
+        } else if (sparkTimer <= 0) {
           sparkTimer += 0.11;
           emitFuseSpark(rise.position.y + HEAD_TOP + 0.5);
         }
@@ -524,6 +594,7 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
           turn.scale.set(1, 1, 1);
           for (const m of materials) m.emissiveIntensity = 0;
           triggerExplosion(rise.position.y + 21.5);
+          bumpCard();
         } else {
           const p = fuseAge / FUSE_S;
           swell = p * p;
@@ -574,17 +645,28 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
       if (h && !reduced && now - pointer.at < POINTER_IDLE_MS && pointer.x >= 0) {
         // As if the pointer were on the glass, a few heads in front of it.
         const depth = 9 * s;
-        yawGoal = Math.atan2(pointer.x - h.x, depth) - BODY_YAW;
+        yawGoal = Math.atan2(pointer.x - h.x, depth);
         pitchGoal = Math.atan2(pointer.y - h.y, depth);
       } else if (!reduced) {
-        // Mostly at you (undoing the body's turn), glancing either way now and then.
-        yawGoal = -BODY_YAW + Math.sin(t * 0.37) * 0.45 + Math.sin(t * 0.91) * 0.12;
-        pitchGoal = Math.sin(t * 0.53) * 0.12;
+        // Mostly at you, glancing either way now and then.
+        const glance = wander(t);
+        yawGoal = glance.yaw;
+        pitchGoal = glance.pitch;
+      } else {
+        yawGoal = BODY_YAW;
       }
-      yawGoal = clamp(yawGoal, -1.2, 1.2);
-      pitchGoal = clamp(pitchGoal, -0.5, 0.7) - 0.25 * swell;
-      lookYaw = dt ? damp(lookYaw, yawGoal, 7, dt) : yawGoal;
-      lookPitch = dt ? damp(lookPitch, pitchGoal, 7, dt) : pitchGoal;
+      // Its face stays in view, and it tips its head less the further it turns: a full nod in
+      // profile reads as a broken neck.
+      yawGoal = clamp(yawGoal, -MAX_TURN, MAX_TURN);
+      pitchGoal = clamp(pitchGoal, -0.5, 0.7) * Math.cos(yawGoal) ** 2;
+      // The head leads and the body shuffles round after it.
+      const bodyGoal = BODY_YAW + clamp((yawGoal - BODY_YAW) * 0.55, -BODY_FOLLOW, BODY_FOLLOW);
+      bodyYaw = dt ? damp(bodyYaw, bodyGoal, 2.4, dt) : bodyGoal;
+      turn.rotation.y = bodyYaw;
+      yawGoal -= bodyYaw;
+      pitchGoal -= 0.25 * swell;
+      lookYaw = dt ? damp(lookYaw, yawGoal, 9, dt) : yawGoal;
+      lookPitch = dt ? damp(lookPitch, pitchGoal, 9, dt) : pitchGoal;
       // The model is turned to face +z, so its own axes are flipped.
       head.rotation.set(-lookPitch, lookYaw, 0, "YXZ");
       // Shuffles its feet gently while the fuse builds.

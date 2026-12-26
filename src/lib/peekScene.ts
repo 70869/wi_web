@@ -674,6 +674,8 @@ export function mountPeekScene({
   const stopLoop = loopWhileVisible(
     box,
     (t, dt) => {
+      // Set once warm-up is done; drawing sooner would compile everything on the spot.
+      if (!rig) return;
       pose(t, dt);
       renderer.render(scene, camera);
     },

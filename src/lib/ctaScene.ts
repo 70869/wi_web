@@ -55,6 +55,7 @@ import {
   disposeScene,
   loopWhileVisible,
   smoothstep,
+  warmUp,
 } from "@/lib/rig";
 import { subscribeTheme } from "@/lib/theme";
 
@@ -78,6 +79,8 @@ const GRAB_MOVE = 6;
 const FIDGET_EVERY = 11;
 /** Shots per M4A1-S burst cycle before he ejects the spent mag and reloads. */
 const MAG_SIZE = 5;
+/** How close (px) a click has to land to hit the slime; fingers need more room. */
+const SLIME_REACH = { desktop: 32, phone: 46 };
 /** How long (ms) after cursor movement the CT and slime keep glancing at the user's pointer. */
 const POINTER_IDLE_MS = 2600;
 /** Exact M4A1-S suppressor muzzle tip in `m4a1s.glb` local space (metres). */
@@ -372,6 +375,7 @@ export function mountCtaScene({ box, canvas, section, heading, onReady }: CtaSce
 
   let disposed = false;
   let ready = false;
+  let warming = false;
   let agent: Agent | undefined;
   let slimeLoaded = false;
   let agentLoading = false;
@@ -478,6 +482,7 @@ export function mountCtaScene({ box, canvas, section, heading, onReady }: CtaSce
     inside: false,
     onControl: false,
     active: false,
+    mouse: false,
   };
   /**
    * A press on him: a quick click punts (see click), holding on grabs him with the cursor like
@@ -1563,6 +1568,7 @@ export function mountCtaScene({ box, canvas, section, heading, onReady }: CtaSce
     stepDroppedMags(dt);
     stepFx(dt);
     lightFloor();
+    if (dt && !reduced) syncCursor();
     renderer.render(scene, camera);
   }
 
@@ -1676,6 +1682,43 @@ export function mountCtaScene({ box, canvas, section, heading, onReady }: CtaSce
     if (section.hasPointerCapture(pointer)) section.releasePointerCapture(pointer);
   }
 
+  const slimeReach = () => (phone ? SLIME_REACH.phone : SLIME_REACH.desktop);
+
+  /**
+   * The cursor says what can be played with: a hand over him, a pointer over the slime. Screen
+   * boxes rather than a raycast, since this runs every frame the mouse has moved.
+   */
+  function syncCursor() {
+    if (press?.held) return;
+    let next = previousCursor;
+    if (pointer.inside && !pointer.onControl && pointer.mouse) {
+      const bounds = canvas.getBoundingClientRect();
+      const toX = (v: Vector3) => bounds.left + ((v.x + 1) * bounds.width) / 2;
+      const toY = (v: Vector3) => bounds.top + ((1 - v.y) * bounds.height) / 2;
+      point.copy(slimeRoot.position).addScaledVector(UP, 0.21).project(camera);
+      if (Math.hypot(pointer.x - toX(point), pointer.y - toY(point)) < slimeReach()) {
+        next = "pointer";
+      } else if (agent && agentRoot.visible && !bhop.offscreen && !phone) {
+        if (knock.phase === "live") {
+          const scale = pixelsPerMetre / depthRatio(agentRoot.position.z);
+          point.copy(agentRoot.position).project(camera);
+          const dx = Math.abs(pointer.x - toX(point));
+          const up = toY(point) - pointer.y;
+          if (dx < 0.3 * scale && up > 0 && up < agent.height * scale) next = "grab";
+        } else if (knock.phase !== "vanish" && knock.phase !== "drop") {
+          const { pelvis, upperChest } = agent.ragdoll;
+          point.addVectors(pelvis, upperChest).multiplyScalar(0.5);
+          const scale = pixelsPerMetre / depthRatio(point.z);
+          point.project(camera);
+          if (Math.hypot(pointer.x - toX(point), pointer.y - toY(point)) < 0.42 * scale) {
+            next = "grab";
+          }
+        }
+      }
+    }
+    if (section.style.cursor !== next) section.style.cursor = next;
+  }
+
   function click(event: MouseEvent) {
     if (suppressClick) {
       suppressClick = false;
@@ -1735,7 +1778,7 @@ export function mountCtaScene({ box, canvas, section, heading, onReady }: CtaSce
       x - bounds.left - ((point.x + 1) * bounds.width) / 2,
       y - bounds.top - ((1 - point.y) * bounds.height) / 2,
     );
-    if (distance < 32) hitSlime(camera.position, "poke");
+    if (distance < slimeReach()) hitSlime(camera.position, "poke");
   }
 
   function trackPointer(event: PointerEvent) {
@@ -1743,6 +1786,7 @@ export function mountCtaScene({ box, canvas, section, heading, onReady }: CtaSce
     pointer.y = event.clientY;
     pointer.lastMove = performance.now();
     pointer.active = true;
+    pointer.mouse = event.pointerType === "mouse";
     const rect = section.getBoundingClientRect();
     pointer.inside =
       event.clientX >= rect.left &&
@@ -1794,9 +1838,16 @@ export function mountCtaScene({ box, canvas, section, heading, onReady }: CtaSce
       loadAgent();
       return;
     }
-    ready = true;
-    layout();
-    onReady();
+    if (warming) return;
+    warming = true;
+    warmUp(renderer, scene, camera)
+      .catch(() => {})
+      .then(() => {
+        if (disposed) return;
+        ready = true;
+        layout();
+        onReady();
+      });
   }
 
   function loadAgent() {

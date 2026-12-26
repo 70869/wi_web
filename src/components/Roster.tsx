@@ -46,8 +46,10 @@ export function Roster() {
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
-    const buttons = event.currentTarget.querySelectorAll("button");
-    buttons[(active + step + members.length) % members.length]?.focus();
+    // From the focused name, not the picked one: hovering moves the pick but not the focus.
+    const buttons = [...event.currentTarget.querySelectorAll("button")];
+    const from = buttons.indexOf(event.target as HTMLButtonElement);
+    buttons[(from + step + buttons.length) % buttons.length]?.focus();
   };
 
   return (

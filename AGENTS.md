@@ -35,7 +35,7 @@ bun run brand       # Re-render OG cards/icons from brand/spec.mjs
 - Never claim `yap` preview/URL is live while `README.md` still notes placeholders.
 - Keep `bun.lock` authoritative; no parallel ESLint/Prettier config.
 
-## Deterministic-check follow-ups (not yet implemented)
+## Deterministic checks
 
-- `.github/` currently has only issue templates; add a lightweight CI workflow running `bun run lint && bun run typecheck && bun run build` on PRs.
-- Assert during `scripts/prerender.ts` that every `public/og/*.png` referenced by `src/routes.tsx` exists.
+- `.github/workflows/check.yml` runs lint, typecheck and build on every PR and on `main`.
+- `scripts/prerender.ts` fails the build if a route's `public/og/*.png` card is missing.

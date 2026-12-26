@@ -34,7 +34,9 @@ export async function avatarResponse(url: URL, token: string | undefined): Promi
     });
   }
   if (!user.ok) {
-    console.warn("Discord avatar lookup failed", user.status, user.headers.get("content-type"));
+    if (user.status === 401) console.error("DISCORD_BOT_TOKEN was rejected: reset or mistyped");
+    else
+      console.warn("Discord avatar lookup failed", user.status, user.headers.get("content-type"));
     return new Response("Discord lookup failed", {
       status: 502,
       headers: { "Cache-Control": "no-store" },

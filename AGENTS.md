@@ -1,6 +1,6 @@
 # wired-in website (`wi_web`)
 
-Static marketing and collective site for wired-in (Vite 8 + React 19 + Bun 1.3.14 + TypeScript 7 + Tailwind CSS 4 + Biome 2 + SSR prerender).
+Static marketing and collective site for wired-in (Vite 8 + React 19 + Bun 1.4.5 + TypeScript 7 + Tailwind CSS 4 + Biome 2 + SSR prerender).
 
 ## Workflow gates
 

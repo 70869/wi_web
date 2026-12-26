@@ -9,7 +9,7 @@ Live at https://wiredin.dev.
 
 ## Develop
 
-Use Bun 1.3+.
+Use Bun 1.4+ (older versions cannot read `bun.lock`).
 
 ```sh
 bun install --frozen-lockfile

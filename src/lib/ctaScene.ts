@@ -1840,7 +1840,7 @@ export function mountCtaScene({ box, canvas, section, heading, onReady }: CtaSce
     }
     if (warming) return;
     warming = true;
-    warmUp(renderer, scene, camera)
+    warmUp(renderer, scene, camera, () => disposed)
       .catch(() => {})
       .then(() => {
         if (disposed) return;

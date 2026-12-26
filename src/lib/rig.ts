@@ -145,9 +145,15 @@ export const nextFrame = () =>
  * Gets a scene ready for its first draw without a hitch: shaders compile off the main thread
  * where the browser can (KHR_parallel_shader_compile), then textures upload one per frame.
  * Drawing cold does all of it in one long task, right as the visitor is scrolling. Covers
- * hidden objects too, so showing one later doesn't stall either.
+ * hidden objects too, so showing one later doesn't stall either. Stops as soon as `cancelled`
+ * says so: uploading after the scene is disposed would leak what it just freed.
  */
-export async function warmUp(renderer: WebGLRenderer, scene: Object3D, camera: Camera) {
+export async function warmUp(
+  renderer: WebGLRenderer,
+  scene: Object3D,
+  camera: Camera,
+  cancelled: () => boolean,
+) {
   await renderer.compileAsync(scene, camera);
   const textures = new Set<Texture>();
   scene.traverse((o) => {
@@ -158,6 +164,7 @@ export async function warmUp(renderer: WebGLRenderer, scene: Object3D, camera: C
     }
   });
   for (const texture of textures) {
+    if (cancelled()) return;
     renderer.initTexture(texture);
     await nextFrame();
   }

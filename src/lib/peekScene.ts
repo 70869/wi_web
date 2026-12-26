@@ -274,7 +274,7 @@ export function mountPeekScene({
           rotateWorldAxis(bone(`${side}_${name}`), knuckle, FINGER_CURL * sign);
         rotateWorldAxis(bone(`${side}_Finger01`), knuckle, FINGER_CURL * 0.5 * sign);
       }
-      warmUp(renderer, scene, camera)
+      warmUp(renderer, scene, camera, () => disposed)
         .catch(() => {})
         .then(() => {
           if (disposed) return;

@@ -261,7 +261,7 @@ export function mountCreeperScene({ box, canvas, cover, onReady }: CreeperSceneO
       legs = ["leg0", "leg1", "leg2", "leg3"].flatMap((n) => model.getObjectByName(n) ?? []);
       layout();
       rise.position.y = hiddenY();
-      warmUp(renderer, scene, camera)
+      warmUp(renderer, scene, camera, () => disposed)
         .catch(() => {})
         .then(() => {
           if (disposed) return;

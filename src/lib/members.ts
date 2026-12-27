@@ -1,7 +1,7 @@
 /**
- * People in the collective. The "Build with us" card cross-fades through every member with a
- * picture: their live Discord avatar when `discord` (a user ID) is set, otherwise `photo`
- * (about 720×720 .webp in public/assets/members/). Members with neither are skipped.
+ * People in the collective, in the order the roster lists them (components/Roster.tsx). Their
+ * picture is their live Discord avatar when `discord` (a user ID) is set, otherwise `photo`
+ * (about 720×720 .webp in public/assets/members/). Members with neither show their initial.
  *
  * Discord avatars come through /api/avatar, which needs DISCORD_BOT_TOKEN (see api/avatar.ts).
  */

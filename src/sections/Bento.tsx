@@ -1,7 +1,7 @@
 import * as m from "motion/react-m";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { MemberWall } from "@/components/MemberWall";
+import { Roster } from "@/components/Roster";
 import { Quoted, SectionLabel, TextLink } from "@/components/ui";
 import { site } from "@/lib/site";
 
@@ -90,25 +90,34 @@ export function Bento() {
         </div>
       </m.div>
 
-      {/* Singular asymmetric gallery pairing: invitation + sharp portrait */}
+      {/* Who we are, by name, then the way in. */}
       <m.div
         {...reveal}
-        transition={{ duration: 0.9, delay: 0.12, ease: EASE }}
-        className="mt-24 grid gap-12 md:mt-36 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)] md:items-end md:gap-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]"
+        transition={{ duration: 0.9, delay: 0.08, ease: EASE }}
+        className="mt-24 md:mt-36"
       >
-        <div className="flex flex-col items-start">
+        <h3 className="mb-8 flex text-muted">
+          <Quoted>The people</Quoted>
+        </h3>
+        <Roster />
+      </m.div>
+
+      <m.div
+        {...reveal}
+        transition={{ duration: 0.9, delay: 0.08, ease: EASE }}
+        className="mt-24 flex flex-col gap-10 md:mt-32 md:flex-row md:items-end md:justify-between"
+      >
+        <div>
           <Quoted className="text-muted">Build the scene</Quoted>
           <h3 className="mt-6 text-[16vw] font-bold leading-[0.92] tracking-[-0.035em] sm:text-[13vw] md:text-[7.5vw] xl:text-[104px]">
             motive?
           </h3>
-          <p className="mt-5 max-w-[28ch] text-[18px] leading-[1.45] text-muted md:text-[20px]">
+        </div>
+        <div className="flex flex-col items-start gap-8 md:w-[360px] lg:w-[456px]">
+          <p className="max-w-[28ch] text-[18px] leading-[1.45] text-muted md:text-[20px]">
             If you make things, we should talk.
           </p>
-
-          <Link
-            to="/careers"
-            className="group mt-10 grid w-fit grid-cols-[2.9rem_2.9rem_6.8rem] gap-1.5"
-          >
+          <Link to="/careers" className="group grid w-fit grid-cols-[2.9rem_2.9rem_6.8rem] gap-1.5">
             <Keycap>W</Keycap>
             <Keycap>I</Keycap>
             <Keycap tone="signal">
@@ -129,8 +138,6 @@ export function Bento() {
             <span className="sr-only">Build with us</span>
           </Link>
         </div>
-
-        <MemberWall className="w-full max-w-[360px] md:max-w-none" />
       </m.div>
     </section>
   );

@@ -106,7 +106,11 @@ async function readPresence(token: string): Promise<OnlineMember[] | null> {
     gateway.addEventListener(
       "close",
       ({ code }) => {
-        if (!finished) console.warn("Discord Gateway closed before sending guild presence", code);
+        // 4004 is Discord's "authentication failed".
+        if (!finished && code === 4004)
+          console.error("DISCORD_BOT_TOKEN was rejected: reset or mistyped");
+        else if (!finished)
+          console.warn("Discord Gateway closed before sending guild presence", code);
         finish(null);
       },
       { once: true },

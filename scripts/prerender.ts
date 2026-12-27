@@ -2,11 +2,17 @@
  * Prerender every route to static HTML after `vite build` + the SSR build.
  * Writes dist/<route>/index.html, dist/404.html and dist/sitemap.xml, then drops dist-ssr.
  */
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-type PageRoute = { path: string; title: string; source: string; preload: () => Promise<void> };
+type PageRoute = {
+  path: string;
+  title: string;
+  source: string;
+  image: { src: string };
+  preload: () => Promise<void>;
+};
 type ManifestChunk = { file: string; imports?: string[]; css?: string[] };
 type HeadTag = unknown;
 type ServerEntry = {
@@ -105,6 +111,15 @@ function documentFor(page: PageRoute, appHtml: string, indexable: boolean, route
 
 // Route chunks are lazy on the client; load them all so renderToString never hits a fallback.
 await Promise.all([...entry.pages, entry.notFound].map((page) => page.preload()));
+
+// A missing preview card only shows up once a link is shared, so catch it here.
+for (const { path, image } of [...entry.pages, entry.notFound]) {
+  await access(join(dist, image.src)).catch(() => {
+    throw new Error(
+      `prerender: ${path} names the preview card ${image.src}, which is not in public/`,
+    );
+  });
+}
 
 for (const page of entry.pages) {
   const html = documentFor(page, entry.render(page.path), true);
